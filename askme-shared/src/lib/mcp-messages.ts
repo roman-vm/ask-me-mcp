@@ -69,8 +69,8 @@ export interface MultipleChoiceOption {
   /** Optional comment from the user */
   comment?: string;
   
-  /** Importance rating from 1-5 stars (only applies when selected=true) */
-  importance?: number;
+  /** Priority level from -3 to +3 (-3=lowest, 0=neutral, +3=highest) (only applies when selected=true) */
+  priority?: number;
   
   /** Whether user chose "Won't answer" for this option (makes question unanswered) */
   wontAnswer?: boolean;
@@ -88,6 +88,9 @@ export interface MultipleChoiceQuestion {
   
   /** Available options for this question */
   options: MultipleChoiceOption[];
+  
+  /** Reason for not answering (only when user selects "Won't answer") */
+  whyNotAnswering?: string;
 }
 
 /**

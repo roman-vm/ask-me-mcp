@@ -183,7 +183,7 @@ async function handleAskMultipleChoice(request: any) {
       text: optionText,
       selected: false,
       comment: undefined,
-      importance: undefined,
+      priority: undefined,
       wontAnswer: false,
     })),
   }));
@@ -213,15 +213,26 @@ async function handleAskMultipleChoice(request: any) {
             
             if (hasWontAnswer) {
               responseText += `Status: Unanswered (User chose "Won't answer")\n`;
+              if (question.whyNotAnswering) {
+                responseText += `Reason: ${question.whyNotAnswering}\n`;
+              }
             } else {
               question.options.forEach((option) => {
                 const checkmark = option.selected ? '✓' : '✗';
                 responseText += `- ${checkmark} ${option.text}`;
                 
-                // Add importance stars if selected and has importance rating
-                if (option.selected && option.importance && option.importance > 0) {
-                  const stars = '★'.repeat(option.importance) + '☆'.repeat(5 - option.importance);
-                  responseText += ` [Importance: ${stars} (${option.importance}/5)]`;
+                // Add priority arrows if selected and has priority rating
+                if (option.selected && option.priority !== undefined) {
+                  let priorityDisplay = '';
+                  if (option.priority === -3) priorityDisplay = ' [Priority: ↓↓↓ (Lowest)]';
+                  else if (option.priority === -2) priorityDisplay = ' [Priority: ↓↓ (Lower)]';
+                  else if (option.priority === -1) priorityDisplay = ' [Priority: ↓ (Low)]';
+                  else if (option.priority === 0) priorityDisplay = ' [Priority: → (Neutral)]';
+                  else if (option.priority === 1) priorityDisplay = ' [Priority: ↑ (High)]';
+                  else if (option.priority === 2) priorityDisplay = ' [Priority: ↑↑ (Higher)]';
+                  else if (option.priority === 3) priorityDisplay = ' [Priority: ↑↑↑ (Highest)]';
+                  
+                  responseText += priorityDisplay;
                 }
                 
                 if (option.comment) {

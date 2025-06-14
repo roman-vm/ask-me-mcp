@@ -43,67 +43,91 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
               </label>
             </div>
             
-            <div class="options-grid" [class.disabled]="hasWontAnswer(question.id)">
-              @for (option of question.options; track option.id) {
-                <div class="option-item" [class.selected]="option.selected && !hasWontAnswer(question.id)">
-                  <div class="option-header">
-                    <label class="option-label">
-                      <input 
-                        type="checkbox" 
-                        [checked]="option.selected"
-                        (change)="toggleOption(question.id, option.id)"
-                        [disabled]="isSubmitting() || hasWontAnswer(question.id)">
-                      <span class="option-text">{{ option.text }}</span>
-                    </label>
+            <!-- Why field (only show when won't answer is selected) -->
+            @if (hasWontAnswer(question.id)) {
+              <div class="why-section">
+                <label class="why-label">
+                  <span class="why-label-text">Why won't you answer this question?</span>
+                  <textarea 
+                    class="why-input"
+                    [ngModel]="getQuestionWhy(question.id)"
+                    (ngModelChange)="setQuestionWhy(question.id, $event)"
+                    placeholder="Please explain why you prefer not to answer this question..."
+                    [disabled]="isSubmitting()"
+                    rows="4"
+                    maxlength="1000">
+                  </textarea>
+                  <div class="why-counter">
+                    {{ (getQuestionWhy(question.id) || '').length }}/1000
                   </div>
-                  
-                  <!-- Star Rating (only show when option is selected) -->
-                  @if (option.selected && !hasWontAnswer(question.id)) {
-                    <div class="importance-section">
-                      <span class="importance-label">Importance:</span>
-                      <div class="star-rating">
-                        @for (star of [1,2,3,4,5]; track star) {
-                          <button 
-                            type="button"
-                            class="star-button"
-                            [class.filled]="(option.importance || 0) >= star"
-                            (click)="setImportance(question.id, option.id, star)"
-                            [disabled]="isSubmitting()"
-                            [title]="star + ' star' + (star === 1 ? '' : 's')">
-                            ★
-                          </button>
+                </label>
+              </div>
+            }
+            
+            <!-- Options grid (only show when not won't answer) -->
+            @if (!hasWontAnswer(question.id)) {
+              <div class="options-grid">
+                @for (option of question.options; track option.id) {
+                  <div class="option-item" [class.selected]="option.selected">
+                    <div class="option-header">
+                      <label class="option-label">
+                        <input 
+                          type="checkbox" 
+                          [checked]="option.selected"
+                          (change)="toggleOption(question.id, option.id)"
+                          [disabled]="isSubmitting()">
+                        <span class="option-text">{{ option.text }}</span>
+                      </label>
+                    </div>
+                    
+                    <!-- Priority Arrows (only show when option is selected) -->
+                    @if (option.selected) {
+                      <div class="priority-section">
+                        <span class="priority-label">Priority:</span>
+                        <div class="priority-arrows">
+                          @for (level of [-3,-2,-1,0,1,2,3]; track level) {
+                            <button 
+                              type="button"
+                              class="priority-button"
+                              [class.selected]="(option.priority ?? 0) === level"
+                              (click)="setPriority(question.id, option.id, level)"
+                              [disabled]="isSubmitting()"
+                              [title]="getPriorityTooltip(level)">
+                              {{ getPriorityArrow(level) }}
+                            </button>
+                          }
+                          <span class="priority-text">{{ getPriorityText(option.priority ?? 0) }}</span>
+                        </div>
+                      </div>
+                    }
+                    
+                    <details class="comment-section" [open]="option.comment && option.comment.length > 0">
+                      <summary class="comment-toggle">
+                        @if (option.comment && option.comment.length > 0) {
+                          <span class="comment-indicator">💬</span>
+                        } @else {
+                          <span class="comment-indicator">💭</span>
                         }
-                        <span class="rating-text">{{ option.importance || 0 }}/5</span>
+                        Add comment
+                      </summary>
+                      <div class="comment-input-wrapper">
+                        <textarea 
+                          class="comment-input"
+                          [(ngModel)]="option.comment"
+                          placeholder="Add your comment here..."
+                          [disabled]="isSubmitting()"
+                          rows="3"
+                          maxlength="500">
+                        </textarea>
+                        <div class="comment-counter">
+                          {{ (option.comment || '').length }}/500
+                        </div>
                       </div>
-                    </div>
-                  }
-                  
-                  <details class="comment-section" [open]="option.comment && option.comment.length > 0">
-                    <summary class="comment-toggle">
-                      @if (option.comment && option.comment.length > 0) {
-                        <span class="comment-indicator">💬</span>
-                      } @else {
-                        <span class="comment-indicator">💭</span>
-                      }
-                      Add comment
-                    </summary>
-                    <div class="comment-input-wrapper">
-                      <textarea 
-                        class="comment-input"
-                        [(ngModel)]="option.comment"
-                        placeholder="Add your comment here..."
-                        [disabled]="isSubmitting() || hasWontAnswer(question.id)"
-                        rows="3"
-                        maxlength="500">
-                      </textarea>
-                      <div class="comment-counter">
-                        {{ (option.comment || '').length }}/500
-                      </div>
-                    </div>
-                  </details>
-                </div>
-              }
-            </div>
+                    </details>
+                  </div>
+                }
+              </div>
+            }
           </div>
         }
       </div>
@@ -240,7 +264,51 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       margin-bottom: 0.5rem;
     }
 
-    .importance-section {
+    .why-section {
+      margin: 1rem 0;
+      padding: 1rem;
+      background: #fff8e1;
+      border: 1px solid #ffcc02;
+      border-radius: 6px;
+    }
+
+    .why-label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .why-label-text {
+      font-weight: 500;
+      color: #f57c00;
+      font-size: 0.95rem;
+    }
+
+    .why-input {
+      width: 100%;
+      border: 1px solid #ffcc02;
+      border-radius: 4px;
+      padding: 0.75rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      resize: vertical;
+      background: #ffffff;
+    }
+
+    .why-input:focus {
+      outline: none;
+      border-color: #f57c00;
+      box-shadow: 0 0 0 2px rgba(245, 124, 0, 0.2);
+    }
+
+    .why-counter {
+      font-size: 0.75rem;
+      color: #f57c00;
+      text-align: right;
+      margin-top: 0.25rem;
+    }
+
+    .priority-section {
       margin: 0.75rem 0;
       padding: 0.5rem;
       background: #f8f9fa;
@@ -248,7 +316,7 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       border-left: 3px solid #4caf50;
     }
 
-    .importance-label {
+    .priority-label {
       display: block;
       font-size: 0.9rem;
       font-weight: 500;
@@ -256,39 +324,45 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       margin-bottom: 0.5rem;
     }
 
-    .star-rating {
+    .priority-arrows {
       display: flex;
       align-items: center;
       gap: 0.25rem;
+      flex-wrap: wrap;
     }
 
-    .star-button {
+    .priority-button {
       background: none;
-      border: none;
-      font-size: 1.5rem;
+      border: 2px solid #ddd;
+      font-size: 1.2rem;
       cursor: pointer;
-      color: #ddd;
-      transition: color 0.2s ease;
-      padding: 0.25rem;
-      border-radius: 4px;
+      color: #666;
+      transition: all 0.2s ease;
+      padding: 0.375rem 0.5rem;
+      border-radius: 6px;
+      min-width: 2.5rem;
+      font-weight: 500;
     }
 
-    .star-button:hover {
-      color: #ffc107;
-      background: rgba(255, 193, 7, 0.1);
+    .priority-button:hover {
+      border-color: #2196f3;
+      background: rgba(33, 150, 243, 0.1);
+      color: #2196f3;
     }
 
-    .star-button.filled {
-      color: #ffc107;
+    .priority-button.selected {
+      background: #2196f3;
+      border-color: #2196f3;
+      color: white;
     }
 
-    .star-button:disabled {
+    .priority-button:disabled {
       cursor: not-allowed;
       opacity: 0.6;
     }
 
-    .rating-text {
-      margin-left: 0.5rem;
+    .priority-text {
+      margin-left: 0.75rem;
       font-size: 0.9rem;
       color: #666;
       font-weight: 500;
@@ -508,9 +582,10 @@ export class MultipleChoiceResponseComponent {
           ...option,
           selected: false,
           comment: '',
-          importance: undefined,
+          priority: undefined,
           wontAnswer: false
-        }))
+        })),
+        whyNotAnswering: undefined
       }))
     );
   }
@@ -530,9 +605,9 @@ export class MultipleChoiceResponseComponent {
             options: question.options.map(option => ({
               ...option,
               wontAnswer: !hasWontAnswer,
-              // Clear selection and importance when setting won't answer
+              // Clear selection and priority when setting won't answer
               selected: hasWontAnswer ? option.selected : false,
-              importance: hasWontAnswer ? option.importance : undefined
+              priority: hasWontAnswer ? option.priority : undefined
             }))
           };
         }
@@ -541,7 +616,7 @@ export class MultipleChoiceResponseComponent {
     );
   }
 
-  setImportance(questionId: string, optionId: string, rating: number): void {
+  setPriority(questionId: string, optionId: string, priority: number): void {
     this.questions.update(questions => 
       questions.map(question => {
         if (question.id === questionId) {
@@ -549,7 +624,7 @@ export class MultipleChoiceResponseComponent {
             ...question,
             options: question.options.map(option => 
               option.id === optionId 
-                ? { ...option, importance: rating }
+                ? { ...option, priority: priority }
                 : option
             )
           };
@@ -557,6 +632,60 @@ export class MultipleChoiceResponseComponent {
         return question;
       })
     );
+  }
+
+  getQuestionWhy(questionId: string): string {
+    const question = this.questions().find(q => q.id === questionId);
+    return question?.whyNotAnswering || '';
+  }
+
+  setQuestionWhy(questionId: string, why: string): void {
+    this.questions.update(questions => 
+      questions.map(question => 
+        question.id === questionId 
+          ? { ...question, whyNotAnswering: why }
+          : question
+      )
+    );
+  }
+
+  getPriorityArrow(level: number): string {
+    switch (level) {
+      case -3: return '↓↓↓';
+      case -2: return '↓↓';
+      case -1: return '↓';
+      case 0: return '→';
+      case 1: return '↑';
+      case 2: return '↑↑';
+      case 3: return '↑↑↑';
+      default: return '→';
+    }
+  }
+
+  getPriorityText(level: number): string {
+    switch (level) {
+      case -3: return 'Lowest';
+      case -2: return 'Lower';
+      case -1: return 'Low';
+      case 0: return 'Neutral';
+      case 1: return 'High';
+      case 2: return 'Higher';
+      case 3: return 'Highest';
+      default: return 'Neutral';
+    }
+  }
+
+  getPriorityTooltip(level: number): string {
+    switch (level) {
+      case -3: return 'Lowest priority - least important';
+      case -2: return 'Lower priority - less important';
+      case -1: return 'Low priority - somewhat less important';
+      case 0: return 'Neutral priority - standard importance';
+      case 1: return 'High priority - somewhat more important';
+      case 2: return 'Higher priority - more important';
+      case 3: return 'Highest priority - most important';
+      default: return 'Neutral priority';
+    }
   }
 
   submitResponse(): void {

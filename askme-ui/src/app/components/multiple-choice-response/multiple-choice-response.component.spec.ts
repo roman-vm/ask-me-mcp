@@ -148,27 +148,48 @@ describe('MultipleChoiceResponseComponent', () => {
     expect(clearButton.disabled).toBe(false);
   });
 
-  it('should set importance rating for selected options', () => {
+  it('should set priority level for selected options', () => {
     component.toggleOption('q1', 'q1-opt1'); // First select an option
-    component.setImportance('q1', 'q1-opt1', 4);
+    component.setPriority('q1', 'q1-opt1', 2);
     
     const option = component.questions()[0].options[0];
-    expect(option.importance).toBe(4);
+    expect(option.priority).toBe(2);
   });
 
-  it('should display star rating when option is selected', () => {
+  it('should display priority arrows when option is selected', () => {
     component.toggleOption('q1', 'q1-opt1');
-    component.setImportance('q1', 'q1-opt1', 3);
+    component.setPriority('q1', 'q1-opt1', 1);
     fixture.detectChanges();
     
-    const starRating = fixture.nativeElement.querySelector('.star-rating');
-    expect(starRating).toBeTruthy();
+    const prioritySection = fixture.nativeElement.querySelector('.priority-section');
+    expect(prioritySection).toBeTruthy();
     
-    const filledStars = fixture.nativeElement.querySelectorAll('.star-button.filled');
-    expect(filledStars.length).toBe(3);
+    const selectedButton = fixture.nativeElement.querySelector('.priority-button.selected');
+    expect(selectedButton).toBeTruthy();
+    expect(selectedButton.textContent.trim()).toBe('↑');
     
-    const ratingText = fixture.nativeElement.querySelector('.rating-text');
-    expect(ratingText.textContent.trim()).toBe('3/5');
+    const priorityText = fixture.nativeElement.querySelector('.priority-text');
+    expect(priorityText.textContent.trim()).toBe('High');
+  });
+
+  it('should show correct arrow and text for different priority levels', () => {
+    expect(component.getPriorityArrow(-3)).toBe('↓↓↓');
+    expect(component.getPriorityArrow(-2)).toBe('↓↓');
+    expect(component.getPriorityArrow(-1)).toBe('↓');
+    expect(component.getPriorityArrow(0)).toBe('→');
+    expect(component.getPriorityArrow(1)).toBe('↑');
+    expect(component.getPriorityArrow(2)).toBe('↑↑');
+    expect(component.getPriorityArrow(3)).toBe('↑↑↑');
+    
+    expect(component.getPriorityText(-3)).toBe('Lowest');
+    expect(component.getPriorityText(0)).toBe('Neutral');
+    expect(component.getPriorityText(3)).toBe('Highest');
+  });
+
+  it('should show correct tooltips for priority levels', () => {
+    expect(component.getPriorityTooltip(-3)).toBe('Lowest priority - least important');
+    expect(component.getPriorityTooltip(0)).toBe('Neutral priority - standard importance');
+    expect(component.getPriorityTooltip(3)).toBe('Highest priority - most important');
   });
 
   it('should toggle won\'t answer for a question', () => {
@@ -180,30 +201,43 @@ describe('MultipleChoiceResponseComponent', () => {
     expect(component.questions()[0].options.every(opt => opt.wontAnswer)).toBe(true);
   });
 
-  it('should gray out question when won\'t answer is selected', () => {
+  it('should show why field when won\'t answer is selected', () => {
     component.toggleWontAnswer('q1');
     fixture.detectChanges();
     
-    const questionCard = fixture.nativeElement.querySelector('.question-card');
-    expect(questionCard.classList).toContain('grayed-out');
+    const questionCards = fixture.nativeElement.querySelectorAll('.question-card');
+    const firstQuestionCard = questionCards[0];
+    expect(firstQuestionCard.classList).toContain('grayed-out');
     
-    const optionsGrid = fixture.nativeElement.querySelector('.options-grid');
-    expect(optionsGrid.classList).toContain('disabled');
+    const whySection = firstQuestionCard.querySelector('.why-section');
+    expect(whySection).toBeTruthy();
+    
+    const whyInput = firstQuestionCard.querySelector('.why-input');
+    expect(whyInput).toBeTruthy();
+    
+    // Options grid should not be visible for the first question
+    const firstQuestionOptionsGrid = firstQuestionCard.querySelector('.options-grid');
+    expect(firstQuestionOptionsGrid).toBeFalsy();
+    
+    // But second question should still show options
+    const secondQuestionCard = questionCards[1];
+    const secondQuestionOptionsGrid = secondQuestionCard.querySelector('.options-grid');
+    expect(secondQuestionOptionsGrid).toBeTruthy();
   });
 
   it('should clear selections when won\'t answer is toggled on', () => {
-    // First select an option and set importance
+    // First select an option and set priority
     component.toggleOption('q1', 'q1-opt1');
-    component.setImportance('q1', 'q1-opt1', 5);
+    component.setPriority('q1', 'q1-opt1', 2);
     
     expect(component.questions()[0].options[0].selected).toBe(true);
-    expect(component.questions()[0].options[0].importance).toBe(5);
+    expect(component.questions()[0].options[0].priority).toBe(2);
     
     // Toggle won't answer
     component.toggleWontAnswer('q1');
     
     expect(component.questions()[0].options[0].selected).toBe(false);
-    expect(component.questions()[0].options[0].importance).toBeUndefined();
+    expect(component.questions()[0].options[0].priority).toBeUndefined();
     expect(component.questions()[0].options[0].wontAnswer).toBe(true);
   });
 
@@ -219,11 +253,20 @@ describe('MultipleChoiceResponseComponent', () => {
     expect(component.questions()[0].options.every(opt => opt.wontAnswer === false)).toBe(true);
   });
 
-  it('should include importance and wontAnswer in clear all', () => {
+  it('should handle why field for questions', () => {
+    component.setQuestionWhy('q1', 'Privacy concerns');
+    expect(component.getQuestionWhy('q1')).toBe('Privacy concerns');
+    
+    component.setQuestionWhy('q1', 'Updated reason');
+    expect(component.getQuestionWhy('q1')).toBe('Updated reason');
+  });
+
+  it('should include priority, wontAnswer and why in clear all', () => {
     // Set up some state
     component.toggleOption('q1', 'q1-opt1');
-    component.setImportance('q1', 'q1-opt1', 4);
+    component.setPriority('q1', 'q1-opt1', 3);
     component.toggleWontAnswer('q2');
+    component.setQuestionWhy('q2', 'Cannot answer due to confidentiality');
     
     component.clearAll();
     
@@ -231,9 +274,10 @@ describe('MultipleChoiceResponseComponent', () => {
       question.options.forEach(option => {
         expect(option.selected).toBe(false);
         expect(option.comment).toBe('');
-        expect(option.importance).toBeUndefined();
+        expect(option.priority).toBeUndefined();
         expect(option.wontAnswer).toBe(false);
       });
+      expect(question.whyNotAnswering).toBeUndefined();
     });
   });
 });

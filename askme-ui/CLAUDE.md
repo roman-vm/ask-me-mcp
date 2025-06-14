@@ -143,6 +143,11 @@ All response components follow a consistent bail-out button pattern for tool swi
 - Prominent visual hierarchy guides user attention
 - Mobile-friendly responsive design
 
+**Message Handling:**
+- Uses emphatic, direct language with "STOP!", "REFUSES", and "DEMANDS" to ensure LLMs understand the urgency
+- Commands immediate action with "IMMEDIATELY reformulate" and "Do NOT continue"
+- Tailored to each tool type with specific reformulation instructions
+
 #### Completion Status Pattern (Multiple Choice Only)
 - Additional submit buttons next to regular Submit button
 - Color-coded: Green for "done", Purple for "drill deeper", Blue for normal

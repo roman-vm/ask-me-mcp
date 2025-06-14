@@ -20,7 +20,8 @@
       "Bash(npx nx show project:*)",
       "mcp__askme__ask-one-question",
       "mcp__askme__challenge-hypothesis",
-      "mcp__askme__ask-multiple-choice"
+      "mcp__askme__ask-multiple-choice",
+      "Bash(rg:*)"
     ],
     "deny": []
   }

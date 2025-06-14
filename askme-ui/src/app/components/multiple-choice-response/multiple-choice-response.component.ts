@@ -718,8 +718,8 @@ export class MultipleChoiceResponseComponent {
     if (this.isSubmitting()) return;
 
     const messages = {
-      'ask-one-question': 'Please reformulate this question for the ask-one-question tool and call that instead',
-      'challenge-hypothesis': 'Please reformulate this question for the challenge-hypothesis tool and call that instead'
+      'ask-one-question': 'STOP! The human REFUSES to answer this multiple choice format and DEMANDS you use the ask-one-question tool instead. Do NOT continue with structured questions. IMMEDIATELY reformulate as an open-ended question and call ask-one-question.',
+      'challenge-hypothesis': 'STOP! The human REFUSES to answer this multiple choice format and DEMANDS you use the challenge-hypothesis tool instead. Do NOT continue with structured questions. IMMEDIATELY reformulate as hypothesis statements to evaluate and call challenge-hypothesis.'
     };
 
     this.toolRedirect.emit({

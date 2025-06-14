@@ -337,8 +337,8 @@ export class ResponseInputComponent {
     if (this.isSubmitting) return;
 
     const messages = {
-      'ask-multiple-choice': 'Please reformulate this question for the ask-multiple-choice tool and call that instead',
-      'challenge-hypothesis': 'Please reformulate this question for the challenge-hypothesis tool and call that instead'
+      'ask-multiple-choice': 'STOP! The human REFUSES to answer this question format and DEMANDS you use the ask-multiple-choice tool instead. Do NOT continue with single questions. IMMEDIATELY reformulate as multiple choice options and call ask-multiple-choice.',
+      'challenge-hypothesis': 'STOP! The human REFUSES to answer this question format and DEMANDS you use the challenge-hypothesis tool instead. Do NOT continue with single questions. IMMEDIATELY reformulate as hypothesis statements and call challenge-hypothesis.'
     };
 
     this.toolRedirect.emit({

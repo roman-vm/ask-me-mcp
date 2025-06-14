@@ -734,8 +734,8 @@ export class HypothesisResponseComponent {
     if (this.isSubmitting()) return;
 
     const messages = {
-      'ask-one-question': 'Please reformulate this question for the ask-one-question tool and call that instead',
-      'ask-multiple-choice': 'Please reformulate this question for the ask-multiple-choice tool and call that instead'
+      'ask-one-question': 'STOP! The human REFUSES to evaluate these hypotheses and DEMANDS you use the ask-one-question tool instead. Do NOT continue with hypothesis evaluation. IMMEDIATELY reformulate as an open-ended question and call ask-one-question.',
+      'ask-multiple-choice': 'STOP! The human REFUSES to evaluate these hypotheses and DEMANDS you use the ask-multiple-choice tool instead. Do NOT continue with hypothesis evaluation. IMMEDIATELY reformulate as multiple choice options and call ask-multiple-choice.'
     };
 
     this.toolRedirect.emit({

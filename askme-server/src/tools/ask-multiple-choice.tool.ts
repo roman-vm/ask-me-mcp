@@ -1,11 +1,10 @@
 /**
  * Ask Multiple Choice Tool
- * 
+ *
  * This tool allows MCP clients to request human input through multiple choice questions
  * with selectable options, comments, and priority ratings.
  */
 
-import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 
 /**
@@ -64,7 +63,7 @@ export async function handleAskMultipleChoice(
   const { questions } = args;
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  
+
   // Transform input format to internal format
   const multipleChoiceQuestions: MultipleChoiceQuestion[] = questions.map((q, qIndex) => ({
     id: `q-${qIndex}`,
@@ -89,19 +88,19 @@ export async function handleAskMultipleChoice(
 
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
-    requestStorage.set(requestId, { 
-      requestId, 
+    requestStorage.set(requestId, {
+      requestId,
       resolve: (response) => {
         // Format the response for the MCP client
         let responseText = 'Multiple Choice Response:\n\n';
-        
+
         if (response.type === 'multiple-choice' && response.questions) {
           response.questions.forEach((question: MultipleChoiceQuestion, qIndex: number) => {
             responseText += `Question ${qIndex + 1}: "${question.text}"\n`;
-            
+
             // Check if any option has wontAnswer=true for this question
             const hasWontAnswer = question.options.some(option => option.wontAnswer);
-            
+
             if (hasWontAnswer) {
               responseText += `Status: Unanswered (User chose "Won't answer")\n`;
               if (question.whyNotAnswering) {
@@ -111,7 +110,7 @@ export async function handleAskMultipleChoice(
               question.options.forEach((option) => {
                 const checkmark = option.selected ? '✓' : '✗';
                 responseText += `- ${checkmark} ${option.text}`;
-                
+
                 // Add priority arrows if selected and has priority rating
                 if (option.selected && option.priority !== undefined) {
                   let priorityDisplay = '';
@@ -122,10 +121,10 @@ export async function handleAskMultipleChoice(
                   else if (option.priority === 1) priorityDisplay = ' [Priority: ↑ (High)]';
                   else if (option.priority === 2) priorityDisplay = ' [Priority: ↑↑ (Higher)]';
                   else if (option.priority === 3) priorityDisplay = ' [Priority: ↑↑↑ (Highest)]';
-                  
+
                   responseText += priorityDisplay;
                 }
-                
+
                 if (option.comment) {
                   responseText += ` (Comment: ${option.comment})`;
                 }
@@ -134,7 +133,7 @@ export async function handleAskMultipleChoice(
             }
             responseText += '\n';
           });
-          
+
           // Add completion status and instructions for client
           if (response.completionStatus) {
             responseText += '--- COMPLETION STATUS ---\n';
@@ -149,7 +148,7 @@ export async function handleAskMultipleChoice(
         } else {
           responseText += 'No response provided';
         }
-        
+
         resolve({
           content: [
             {
@@ -159,18 +158,18 @@ export async function handleAskMultipleChoice(
           ],
         });
       },
-      reject 
+      reject
     });
-    
+
     // Send the request to the browser via server-sent events
     notifyBrowser({
       type: 'new_request',
       data: {
         id: requestId,
         question: `Multiple Choice: ${questions.length} question(s)`,
-        context: { 
+        context: {
           type: 'multiple-choice',
-          questions: multipleChoiceQuestions 
+          questions: multipleChoiceQuestions
         },
         timestamp: new Date(),
         type: 'multiple-choice',

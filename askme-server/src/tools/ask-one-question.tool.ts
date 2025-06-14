@@ -12,7 +12,7 @@ import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
  */
 export const ASK_ONE_QUESTION_TOOL = {
   name: 'ask-one-question',
-  description: 'Request human input by asking one question through a web interface',
+  description: 'Get free-form text responses when a situation is very unclear and cannot be solved with the other tools. Use ONLY when facing total uncertainty where you don\'t know what you don\'t know. Choose this when the situation is too unclear for structured options (ask-multiple-choice) or specific claims to validate (challenge-hypothesis).',
   inputSchema: {
     type: 'object',
     properties: {

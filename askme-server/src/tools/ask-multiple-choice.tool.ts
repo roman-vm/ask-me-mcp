@@ -13,7 +13,7 @@ import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
  */
 export const ASK_MULTIPLE_CHOICE_TOOL = {
   name: 'ask-multiple-choice',
-  description: 'Request human input through multiple choice questions with selectable options and comments',
+  description: 'Make structured decisions from a known set of options. Use when you KNOW the possible choices and need selection with priority/comments. Perfect for: feature selection, configuration choices, resource allocation. Choose this when you have 2+ specific options to pick from.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -134,6 +134,18 @@ export async function handleAskMultipleChoice(
             }
             responseText += '\n';
           });
+          
+          // Add completion status and instructions for client
+          if (response.completionStatus) {
+            responseText += '--- COMPLETION STATUS ---\n';
+            if (response.completionStatus === 'done') {
+              responseText += '✅ User indicated they are DONE with answering questions on this topic.\n';
+              responseText += 'INSTRUCTION: Do not ask additional questions. Proceed with implementation based on the answers provided.\n\n';
+            } else if (response.completionStatus === 'drill-deeper') {
+              responseText += '🔍 User wants to DRILL DEEPER with more questions on this topic.\n';
+              responseText += 'INSTRUCTION: Ask follow-up questions to get more detailed information. Use ask-one-question for open-ended follow-ups or ask-multiple-choice for more structured options.\n\n';
+            }
+          }
         } else {
           responseText += 'No response provided';
         }

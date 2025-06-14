@@ -197,6 +197,9 @@ export interface MultipleChoiceResponse extends Omit<HumanResponse, 'response'> 
   
   /** Array of questions with user selections and comments */
   questions: MultipleChoiceQuestion[];
+  
+  /** Completion status indicating how the user wants to proceed */
+  completionStatus?: 'done' | 'drill-deeper';
 }
 
 /**

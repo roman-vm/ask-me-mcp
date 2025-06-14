@@ -13,19 +13,28 @@ This library contains TypeScript interfaces used for MCP communication between t
 2. **HumanResponse**  
    - Simple response structure with requestId and response text
 
-3. **QueuedRequest**
+3. **MultipleChoiceResponse**
+   - Extends HumanResponse for multiple choice questions
+   - Contains array of questions with user selections, comments, and priority ratings
+   - **New Feature**: Optional `completionStatus` field ('done' | 'drill-deeper') for client guidance
+
+4. **HypothesisChallengeResponse**
+   - Extends HumanResponse for hypothesis evaluations
+   - Contains challenge with agreement levels (-3 to +3) and comments
+
+5. **QueuedRequest**
    - Extends HumanRequest with status field
    - Status can be: 'pending' | 'active' | 'completed'
 
-4. **SessionInfo**
+6. **SessionInfo**
    - Session metadata including id, createdAt, requestCount, activeRequest
 
-5. **ServerMessage**
+7. **ServerMessage**
    - Generic wrapper for server-to-client messages via SSE
    - Type field uses MessageType enum
    - Data field contains the actual payload
 
-6. **MessageType** enum
+8. **MessageType** enum
    - NEW_REQUEST: New human request added to queue
    - REQUEST_UPDATE: Status change for existing request
    - SESSION_UPDATE: Session metadata changed

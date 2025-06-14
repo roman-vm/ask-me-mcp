@@ -13,7 +13,7 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
  */
 export const CHALLENGE_HYPOTHESIS_TOOL = {
   name: 'challenge-hypothesis',
-  description: 'Present hypotheses for human evaluation using a 7-step agreement scale with optional comments',
+  description: 'Validate assumptions or statements using agreement-based evaluation when you already have context about the situation. Use for testing theories, predictions, or proposals that can be rated as true/false or good/bad. Choose this when you need expert judgment on specific claims, not general questions.',
   inputSchema: {
     type: 'object',
     properties: {

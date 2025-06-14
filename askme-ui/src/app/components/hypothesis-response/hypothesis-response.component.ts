@@ -25,6 +25,26 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
   imports: [CommonModule, FormsModule],
   template: `
     <div class="hypothesis-response">
+      <!-- Bail-out buttons at the top as big buttons -->
+      <div class="top-bail-out-buttons">
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('ask-one-question')"
+          [disabled]="isSubmitting()"
+          title="Redirect to open-ended question instead">
+          🤔 Use Open Question Instead
+        </button>
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('ask-multiple-choice')"
+          [disabled]="isSubmitting()"
+          title="Redirect to structured options instead">
+          📝 Use Multiple Choice Instead
+        </button>
+      </div>
+      
       <div class="challenge-header">
         <h2 class="challenge-title">{{ challenge().title }}</h2>
         @if (challenge().description) {
@@ -151,26 +171,28 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
         </div>
         
         <div class="action-buttons">
-          <button 
-            type="button" 
-            class="btn-secondary"
-            (click)="clearAll()"
-            [disabled]="isSubmitting() || (evaluatedCount() === 0 && !hasWontAnswerChallenge())">
-            Clear All
-          </button>
-          
-          <button 
-            type="button" 
-            class="btn-primary"
-            (click)="submitResponse()"
-            [disabled]="isSubmitting()">
-            @if (isSubmitting()) {
-              <span class="spinner"></span>
-              Submitting...
-            } @else {
-              Submit Evaluation
-            }
-          </button>
+          <div class="main-action-buttons">
+            <button 
+              type="button" 
+              class="btn-secondary"
+              (click)="clearAll()"
+              [disabled]="isSubmitting() || (evaluatedCount() === 0 && !hasWontAnswerChallenge())">
+              Clear All
+            </button>
+            
+            <button 
+              type="button" 
+              class="btn-primary"
+              (click)="submitResponse()"
+              [disabled]="isSubmitting()">
+              @if (isSubmitting()) {
+                <span class="spinner"></span>
+                Submitting...
+              } @else {
+                Submit Evaluation
+              }
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -184,6 +206,42 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
       margin: 0 auto;
       width: 100%;
       box-sizing: border-box;
+    }
+
+    .top-bail-out-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .big-bail-out-btn {
+      padding: 1rem 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+      color: #856404;
+      border: 2px solid #ffc107;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-width: 280px;
+      text-align: center;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .big-bail-out-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #fff8e1 0%, #fff3cd 100%);
+      border-color: #f57c00;
+      color: #f57c00;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .big-bail-out-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .challenge-header {
@@ -449,6 +507,13 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
 
     .action-buttons {
       display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .main-action-buttons {
+      display: flex;
       gap: 1rem;
     }
 
@@ -524,6 +589,17 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
       .action-buttons {
         justify-content: center;
       }
+      
+      .top-bail-out-buttons {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      
+      .big-bail-out-btn {
+        min-width: auto;
+        font-size: 1rem;
+        padding: 0.875rem 1.5rem;
+      }
     }
 
     @media (max-width: 600px) {
@@ -556,6 +632,7 @@ export class HypothesisResponseComponent {
     type: 'hypothesis-challenge';
     challenge: HypothesisChallenge;
   }>();
+  @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
   challenge = signal<HypothesisChallenge>({
     id: '',
@@ -651,6 +728,21 @@ export class HypothesisResponseComponent {
         wontAnswer: false
       }))
     }));
+  }
+
+  bailOutToTool(toolName: 'ask-one-question' | 'ask-multiple-choice') {
+    if (this.isSubmitting()) return;
+
+    const messages = {
+      'ask-one-question': 'Please reformulate this question for the ask-one-question tool and call that instead',
+      'ask-multiple-choice': 'Please reformulate this question for the ask-multiple-choice tool and call that instead'
+    };
+
+    this.toolRedirect.emit({
+      requestId: this.requestId,
+      toolName,
+      message: messages[toolName]
+    });
   }
 
   submitResponse(): void {

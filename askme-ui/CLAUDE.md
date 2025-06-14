@@ -29,6 +29,14 @@
    - Handles multiple choice questions with selectable options
    - Expandable comment fields for each option
    - Selection summary and bulk actions
+   - **Completion Status Feature**: Additional submit buttons for client guidance
+     - "Submit and I am done with Answering" (green) - tells client to stop asking questions
+     - "Submit, drill deeper by asking more" (purple) - encourages follow-up questions
+
+5. **HypothesisResponseComponent** (`components/hypothesis-response/hypothesis-response.component.ts`)
+   - Evaluates hypotheses using 7-step agreement scale with emoji icons
+   - Individual hypothesis comments and "won't answer" options
+   - Entire challenge "won't answer" option with explanation field
 
 ### Service Layer
 - **McpClientService**: 
@@ -97,3 +105,38 @@ The UI features an authentic oldschool blueprint paper background implemented gl
 - Automatic reconnection with 5-second delay on connection errors
 - Expects initial message `{ type: 'connected' }` to confirm connection
 - Single request model - replaces any existing request with new incoming request
+
+### UI/UX Design Patterns
+
+#### Bail-out Button Pattern
+All response components follow a consistent bail-out button pattern for tool switching:
+
+**Design Standards:**
+- **Position**: Big, prominent buttons at the top of each component (above main content)
+- **Styling**: Gradient background (#fff3cd to #ffeaa7), yellow border (#ffc107), with hover effects
+- **Size**: Large buttons (min-width: 280px) with emojis and descriptive text
+- **Responsive**: Stack vertically on mobile (flex-direction: column)
+
+**Implementation Across Components:**
+1. **ResponseInputComponent** (Single Question):
+   - 📝 Use Multiple Choice Instead
+   - 🔍 Use Hypothesis Challenge Instead
+
+2. **MultipleChoiceResponseComponent**:  
+   - 🤔 Use Open Question Instead
+   - 🔍 Use Hypothesis Challenge Instead
+
+3. **HypothesisResponseComponent**:
+   - 🤔 Use Open Question Instead  
+   - 📝 Use Multiple Choice Instead
+
+**Benefits:**
+- Early decision point for users to switch tool types
+- Consistent UX across all components
+- Prominent visual hierarchy guides user attention
+- Mobile-friendly responsive design
+
+#### Completion Status Pattern (Multiple Choice Only)
+- Additional submit buttons next to regular Submit button
+- Color-coded: Green for "done", Purple for "drill deeper", Blue for normal
+- Sends `completionStatus` field in response for server processing

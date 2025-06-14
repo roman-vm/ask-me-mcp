@@ -45,18 +45,21 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
               <app-multiple-choice-response 
                 [requestId]="request.id"
                 [questionsInput]="getMultipleChoiceQuestions(request)"
-                (responseSubmitted)="onMultipleChoiceResponseSubmitted($event)">
+                (responseSubmitted)="onMultipleChoiceResponseSubmitted($event)"
+                (toolRedirect)="onToolRedirect($event)">
               </app-multiple-choice-response>
             } @else if (isHypothesisChallengeRequest(request)) {
               <app-hypothesis-response 
                 [requestId]="request.id"
                 [challengeInput]="getHypothesisChallenge(request)"
-                (responseSubmitted)="onHypothesisChallengeResponseSubmitted($event)">
+                (responseSubmitted)="onHypothesisChallengeResponseSubmitted($event)"
+                (toolRedirect)="onToolRedirect($event)">
               </app-hypothesis-response>
             } @else {
               <app-response-input 
                 [requestId]="request.id"
-                (responseSubmitted)="onResponseSubmitted($event)">
+                (responseSubmitted)="onResponseSubmitted($event)"
+                (toolRedirect)="onToolRedirect($event)">
               </app-response-input>
             }
           </div>
@@ -307,6 +310,23 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Failed to send hypothesis challenge response:', err);
+        }
+      });
+  }
+
+  onToolRedirect(redirect: { requestId: string; toolName: string; message: string }) {
+    console.log('Tool redirect requested:', redirect);
+    
+    // Send the redirect message as the response
+    this.mcpClient.sendResponse(redirect.requestId, redirect.message)
+      .subscribe({
+        next: () => {
+          console.log('Tool redirect response sent successfully');
+          // Clear the current request
+          this.currentRequest.set(null);
+        },
+        error: (err) => {
+          console.error('Failed to send tool redirect response:', err);
         }
       });
   }

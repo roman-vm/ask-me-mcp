@@ -24,6 +24,26 @@ import { FormsModule } from '@angular/forms';
   imports: [CommonModule, FormsModule],
   template: `
     <div class="response-input">
+      <!-- Bail-out buttons at the top as big buttons -->
+      <div class="top-bail-out-buttons">
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('ask-multiple-choice')"
+          [disabled]="isSubmitting"
+          title="Redirect to structured multiple choice instead">
+          📝 Use Multiple Choice Instead
+        </button>
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('challenge-hypothesis')"
+          [disabled]="isSubmitting"
+          title="Redirect to validate assumptions instead">
+          🔍 Use Hypothesis Challenge Instead
+        </button>
+      </div>
+      
       <div class="quick-responses">
         <button 
           type="button" 
@@ -62,15 +82,17 @@ import { FormsModule } from '@angular/forms';
             (keydown)="onKeyDown($event)">
           </textarea>
           <div class="form-actions">
-            <span class="char-count" [class.warning]="customResponse.length > 900">
-              {{ customResponse.length }} / 1000
-            </span>
-            <button 
-              type="submit" 
-              class="submit-btn"
-              [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000">
-              {{ isSubmitting ? 'Sending...' : 'Send Response' }}
-            </button>
+            <div class="main-actions">
+              <span class="char-count" [class.warning]="customResponse.length > 900">
+                {{ customResponse.length }} / 1000
+              </span>
+              <button 
+                type="submit" 
+                class="submit-btn"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000">
+                {{ isSubmitting ? 'Sending...' : 'Send Response' }}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -82,6 +104,42 @@ import { FormsModule } from '@angular/forms';
       border: 1px solid var(--border-color, #e0e0e0);
       border-radius: 8px;
       padding: 1.5rem;
+    }
+
+    .top-bail-out-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .big-bail-out-btn {
+      padding: 1rem 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+      color: #856404;
+      border: 2px solid #ffc107;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-width: 280px;
+      text-align: center;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .big-bail-out-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #fff8e1 0%, #fff3cd 100%);
+      border-color: #f57c00;
+      color: #f57c00;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .big-bail-out-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .quick-responses {
@@ -180,8 +238,15 @@ import { FormsModule } from '@angular/forms';
 
     .form-actions {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: center;
+      gap: 1rem;
+    }
+
+    .main-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
     }
 
     .char-count {
@@ -222,12 +287,24 @@ import { FormsModule } from '@angular/forms';
       .quick-btn {
         width: 100%;
       }
+      
+      .top-bail-out-buttons {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      
+      .big-bail-out-btn {
+        min-width: auto;
+        font-size: 1rem;
+        padding: 0.875rem 1.5rem;
+      }
     }
   `]
 })
 export class ResponseInputComponent {
   @Input({ required: true }) requestId!: string;
   @Output() responseSubmitted = new EventEmitter<{ requestId: string; response: string }>();
+  @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
   customResponse = '';
   isSubmitting = false;
@@ -254,6 +331,21 @@ export class ResponseInputComponent {
       event.preventDefault();
       this.submitCustomResponse();
     }
+  }
+
+  bailOutToTool(toolName: 'ask-multiple-choice' | 'challenge-hypothesis') {
+    if (this.isSubmitting) return;
+
+    const messages = {
+      'ask-multiple-choice': 'Please reformulate this question for the ask-multiple-choice tool and call that instead',
+      'challenge-hypothesis': 'Please reformulate this question for the challenge-hypothesis tool and call that instead'
+    };
+
+    this.toolRedirect.emit({
+      requestId: this.requestId,
+      toolName,
+      message: messages[toolName]
+    });
   }
 
   private submitResponse(response: string) {

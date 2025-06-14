@@ -104,4 +104,17 @@ challenge-hypothesis {
 The requests will appear in the web UI at http://localhost:4200 and block until a human responds. 
 
 - **Multiple choice questions**: Users can select multiple options and add comments to each choice
+  - **New Feature**: Completion status buttons allow users to guide client behavior:
+    - "Submit and I am done with Answering" → Server responds with instructions to stop asking questions
+    - "Submit, drill deeper by asking more" → Server responds with instructions to ask follow-up questions
 - **Hypothesis challenges**: Users evaluate each hypothesis on a 7-step agreement scale (😤 Fully Disagree to 😍 Fully Agree) with optional comments
+
+### Response Processing Features
+
+#### Multiple Choice Completion Status
+The `ask-multiple-choice` tool now processes an optional `completionStatus` field in responses:
+
+- **'done'**: Server includes instruction: "Do not ask additional questions. Proceed with implementation based on the answers provided."
+- **'drill-deeper'**: Server includes instruction: "Ask follow-up questions to get more detailed information. Use ask-one-question for open-ended follow-ups or ask-multiple-choice for more structured options."
+
+This feature allows humans to explicitly guide the MCP client's next actions, improving the human-in-the-loop workflow efficiency.

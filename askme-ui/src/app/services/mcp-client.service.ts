@@ -148,7 +148,7 @@ export class McpClientService {
         console.log('Connected to server');
         break;
         
-      case 'new_request':
+      case 'new_request': {
         const request: QueuedRequest = {
           ...message.data,
           status: 'active'
@@ -158,6 +158,7 @@ export class McpClientService {
         // Replace any existing requests (simple single-request model)
         this.requestsSubject.next([request]);
         break;
+      }
         
       default:
         console.log('Unknown message type:', message.type);

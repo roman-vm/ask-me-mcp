@@ -25,6 +25,26 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
   imports: [CommonModule, FormsModule],
   template: `
     <div class="multiple-choice-response">
+      <!-- Bail-out buttons at the top as big buttons -->
+      <div class="top-bail-out-buttons">
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('ask-one-question')"
+          [disabled]="isSubmitting()"
+          title="Redirect to open-ended question instead">
+          🤔 Use Open Question Instead
+        </button>
+        <button 
+          type="button" 
+          class="big-bail-out-btn"
+          (click)="bailOutToTool('challenge-hypothesis')"
+          [disabled]="isSubmitting()"
+          title="Redirect to validate assumptions instead">
+          🔍 Use Hypothesis Challenge Instead
+        </button>
+      </div>
+      
       <div class="questions-container">
         @for (question of questions(); track question.id) {
           <div class="question-card" [class.grayed-out]="hasWontAnswer(question.id)">
@@ -138,26 +158,54 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
         </div>
         
         <div class="action-buttons">
-          <button 
-            type="button" 
-            class="btn-secondary"
-            (click)="clearAll()"
-            [disabled]="isSubmitting() || selectedCount() === 0">
-            Clear All
-          </button>
-          
-          <button 
-            type="button" 
-            class="btn-primary"
-            (click)="submitResponse()"
-            [disabled]="isSubmitting()">
-            @if (isSubmitting()) {
-              <span class="spinner"></span>
-              Submitting...
-            } @else {
-              Submit Response
-            }
-          </button>
+          <div class="main-action-buttons">
+            <button 
+              type="button" 
+              class="btn-secondary"
+              (click)="clearAll()"
+              [disabled]="isSubmitting() || selectedCount() === 0">
+              Clear All
+            </button>
+            
+            <button 
+              type="button" 
+              class="btn-primary"
+              (click)="submitResponse('normal')"
+              [disabled]="isSubmitting()">
+              @if (isSubmitting()) {
+                <span class="spinner"></span>
+                Submitting...
+              } @else {
+                Submit Response
+              }
+            </button>
+            
+            <button 
+              type="button" 
+              class="btn-done"
+              (click)="submitResponse('done')"
+              [disabled]="isSubmitting()">
+              @if (isSubmitting()) {
+                <span class="spinner"></span>
+                Submitting...
+              } @else {
+                Submit and I am done with Answering
+              }
+            </button>
+            
+            <button 
+              type="button" 
+              class="btn-drill-deeper"
+              (click)="submitResponse('drill-deeper')"
+              [disabled]="isSubmitting()">
+              @if (isSubmitting()) {
+                <span class="spinner"></span>
+                Submitting...
+              } @else {
+                Submit, drill deeper by asking more
+              }
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -171,6 +219,42 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       margin: 0 auto;
       width: 100%;
       box-sizing: border-box;
+    }
+
+    .top-bail-out-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .big-bail-out-btn {
+      padding: 1rem 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+      color: #856404;
+      border: 2px solid #ffc107;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-width: 280px;
+      text-align: center;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .big-bail-out-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #fff8e1 0%, #fff3cd 100%);
+      border-color: #f57c00;
+      color: #f57c00;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .big-bail-out-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .questions-container {
@@ -458,10 +542,18 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
 
     .action-buttons {
       display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
       gap: 1rem;
     }
 
-    .btn-primary, .btn-secondary {
+
+    .main-action-buttons {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .btn-primary, .btn-secondary, .btn-done, .btn-drill-deeper {
       padding: 0.75rem 1.5rem;
       border: none;
       border-radius: 6px;
@@ -471,6 +563,7 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      white-space: nowrap;
     }
 
     .btn-primary {
@@ -491,7 +584,25 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       background: #5a6268;
     }
 
-    .btn-primary:disabled, .btn-secondary:disabled {
+    .btn-done {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-done:hover:not(:disabled) {
+      background: #218838;
+    }
+
+    .btn-drill-deeper {
+      background: #6f42c1;
+      color: white;
+    }
+
+    .btn-drill-deeper:hover:not(:disabled) {
+      background: #5a32a3;
+    }
+
+    .btn-primary:disabled, .btn-secondary:disabled, .btn-done:disabled, .btn-drill-deeper:disabled {
       opacity: 0.6;
       cursor: not-allowed;
     }
@@ -527,6 +638,17 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       .action-buttons {
         justify-content: center;
       }
+      
+      .top-bail-out-buttons {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      
+      .big-bail-out-btn {
+        min-width: auto;
+        font-size: 1rem;
+        padding: 0.875rem 1.5rem;
+      }
     }
   `]
 })
@@ -541,7 +663,9 @@ export class MultipleChoiceResponseComponent {
     requestId: string;
     type: 'multiple-choice';
     questions: MultipleChoiceQuestion[];
+    completionStatus?: 'done' | 'drill-deeper';
   }>();
+  @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
   questions = signal<MultipleChoiceQuestion[]>([]);
   isSubmitting = signal(false);
@@ -588,6 +712,21 @@ export class MultipleChoiceResponseComponent {
         whyNotAnswering: undefined
       }))
     );
+  }
+
+  bailOutToTool(toolName: 'ask-one-question' | 'challenge-hypothesis') {
+    if (this.isSubmitting()) return;
+
+    const messages = {
+      'ask-one-question': 'Please reformulate this question for the ask-one-question tool and call that instead',
+      'challenge-hypothesis': 'Please reformulate this question for the challenge-hypothesis tool and call that instead'
+    };
+
+    this.toolRedirect.emit({
+      requestId: this.requestId,
+      toolName,
+      message: messages[toolName]
+    });
   }
 
   hasWontAnswer(questionId: string): boolean {
@@ -688,20 +827,32 @@ export class MultipleChoiceResponseComponent {
     }
   }
 
-  submitResponse(): void {
+  submitResponse(completionType: 'normal' | 'done' | 'drill-deeper' = 'normal'): void {
     if (this.isSubmitting()) return;
 
     console.log('MultipleChoice: Submitting response for request:', this.requestId);
     console.log('MultipleChoice: Questions data:', this.questions());
+    console.log('MultipleChoice: Completion type:', completionType);
 
     this.isSubmitting.set(true);
 
     try {
-      this.responseSubmitted.emit({
+      const response: {
+        requestId: string;
+        type: 'multiple-choice';
+        questions: MultipleChoiceQuestion[];
+        completionStatus?: 'done' | 'drill-deeper';
+      } = {
         requestId: this.requestId,
         type: 'multiple-choice',
         questions: this.questions()
-      });
+      };
+      
+      if (completionType !== 'normal') {
+        response.completionStatus = completionType;
+      }
+      
+      this.responseSubmitted.emit(response);
       
       // Reset submitting state after a short delay to allow for resubmission if needed
       setTimeout(() => {

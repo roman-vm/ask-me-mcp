@@ -29,7 +29,10 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
   template: `
     <div class="request-handler">
       <header class="handler-header">
-        <h1>Ask Me MCP</h1>
+        <div class="header-title">
+          <img src="me.png" alt="Ask Me MCP" class="app-icon">
+          <h1>Ask Me MCP</h1>
+        </div>
         <div class="connection-status" [class.connected]="connected()">
           <span class="status-indicator"></span>
           {{ connected() ? 'Connected' : 'Disconnected' }}
@@ -98,6 +101,20 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
       align-items: center;
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
       backdrop-filter: blur(4px);
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .app-icon {
+      width: 2rem;
+      height: 2rem;
+      object-fit: contain;
+      border-radius: 4px;
+      flex-shrink: 0;
     }
 
     .handler-header h1 {

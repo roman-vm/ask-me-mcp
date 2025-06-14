@@ -1,0 +1,26 @@
+{
+  "name": "askme-shared",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "askme-shared/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/askme-shared",
+        "main": "askme-shared/src/index.ts",
+        "tsConfig": "askme-shared/tsconfig.lib.json",
+        "assets": ["askme-shared/*.md"]
+      }
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "jestConfig": "askme-shared/jest.config.ts"
+      }
+    }
+  }
+}

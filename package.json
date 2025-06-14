@@ -4,8 +4,7 @@
   "license": "MIT",
   "scripts": {
     "serve:ui": "npx nx serve askme-ui",
-    "serve:http": "npx nx serve-http askme-server",
-    "serve:stdio": "npx nx serve askme-server",
+    "serve:server": "npx nx serve askme-server",
     "build": "npx nx run-many --target=build --all",
     "test": "npx nx run-many --target=test --all"
   },

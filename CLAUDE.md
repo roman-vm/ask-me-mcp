@@ -8,7 +8,7 @@ AskMeMCP is a Human-in-the-Loop MCP (Model Context Protocol) Server implemented 
 
 ### Key Components:
 - **askme-ui**: Angular 20+ frontend with reactive UI for displaying and responding to MCP requests
-- **askme-server**: MCP server supporting both stdio (for Claude Code) and HTTP/SSE transports
+- **askme-server**: stdio MCP server with embedded HTTP bridge for browser UI communication
 - **askme-shared**: Shared TypeScript types for MCP communication between frontend and backend
 
 ## Claude Code Configuration
@@ -50,9 +50,8 @@ All commands use Nx and follow the pattern `npx nx <target> <project>`
 ### Development
 ```bash
 # Serve applications (with hot reload)
-npx nx serve askme-ui         # Frontend on http://localhost:4200
-npx nx serve askme-server     # stdio MCP server (for Claude Code)
-npx nx serve-http askme-server # HTTP/SSE server on http://localhost:3000
+npx nx serve askme-ui      # Frontend on http://localhost:4200
+npx nx serve askme-server  # stdio MCP server (for Claude Code)
 
 # Build for production
 npx nx build askme-ui
@@ -113,13 +112,12 @@ npx nx affected:lint
   - Use modern Angular 20+ features such as standalone and signals
 
 ### Backend (askme-server)
-- **Framework**: Fastify 5.x
+- **Transport**: stdio (stdin/stdout) for MCP communication
 - **Entry**: `askme-server/src/main.ts`
 - **Structure**:
-  - `app/app.ts` - Main Fastify instance configuration
-  - `app/plugins/` - Fastify plugins
-  - `app/routes/` - API route handlers
-- **Default port**: 3000
+  - `main.ts` - stdio server with embedded HTTP bridge
+  - `app/mcp/session-manager.ts` - Session and request queue management
+- **Browser bridge port**: 3000 (for UI communication)
 
 ### Shared Configuration
 - **TypeScript**: Base config in `tsconfig.base.json`
@@ -143,32 +141,24 @@ npx nx affected:lint
 
 ## Known Issues and Solutions
 
-### Browser SSE Connection
-- The MCP SDK's `StreamableHTTPServerTransport` expects custom headers that browser EventSource cannot send
-- Solution: Created a dedicated `/mcp/browser-events` endpoint for browser clients that:
-  - Accepts session ID as query parameter instead of header
-  - Implements proper SSE protocol (text/event-stream)
-  - Sends initial "connected" event
-  - Uses polling to check for new requests in the session queue
-
 ### TypeScript Import Resolution
 - When importing from `@ask-me-mcp/askme-shared` in the server, the build may fail with "Cannot find module" error
 - This is because the shared module needs to be built first and the import resolution can fail
-- Solution: Use generic types (`any`) instead of importing specific types from the shared module in the server routes
+- Solution: Ensure shared module is built first, or use type assertions if needed
 
 ## MCP Protocol Implementation Details
 
 ### Server Architecture
 - Uses `@modelcontextprotocol/sdk` for MCP protocol implementation
-- Implements `StreamableHTTPServerTransport` for multi-session HTTP support
-- Session management with UUID-based session IDs
+- Implements `StdioServerTransport` for direct stdin/stdout communication
+- Single 'demo' session for all stdio connections
 - FIFO queue processing for human requests
-- Real-time updates via Server-Sent Events (SSE)
+- Embedded HTTP server for browser UI communication
 
 ### Key Server Components
-- **SessionManager** (`askme-server/src/app/mcp/session-manager.ts`): Manages MCP sessions, request queues, and response handling
-- **MCP Server Factory** (`askme-server/src/app/mcp/mcp-server.ts`): Creates MCP server instances with the `ask-human` tool
-- **MCP Routes** (`askme-server/src/app/routes/mcp.route.ts`): HTTP endpoints for MCP protocol (POST for JSON-RPC, GET for SSE, DELETE for cleanup)
+- **Main Server** (`askme-server/src/main.ts`): stdio MCP server with ask-human tool
+- **SessionManager** (`askme-server/src/app/mcp/session-manager.ts`): Manages request queues and response handling
+- **Browser Bridge**: Minimal HTTP server on port 3000 for UI communication
 
 ### Frontend Architecture
 - Uses Angular signals for reactive state management
@@ -183,5 +173,4 @@ npx nx affected:lint
 ### Testing Approach
 - Test-driven development with comprehensive test coverage
 - Mock EventSource and Notification APIs in tests
-- Fastify route tests use `reply.hijack()` for SSE (some tests skipped due to test framework limitations)
 - Angular component tests use TestBed with mocked services

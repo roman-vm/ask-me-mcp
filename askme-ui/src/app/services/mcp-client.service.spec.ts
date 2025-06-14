@@ -46,7 +46,7 @@ describe('McpClientService', () => {
       service.connect(sessionId);
       
       expect(EventSource).toHaveBeenCalledWith(
-        `http://localhost:3000/mcp?sessionId=${sessionId}`
+        `http://localhost:3000/mcp/browser-events?sessionId=${sessionId}`
       );
       expect(service.connected()).toBe(false); // Not connected until onopen
       

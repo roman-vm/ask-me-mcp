@@ -1,0 +1,170 @@
+/**
+ * Prompts Test Suite
+ * 
+ * Tests for MCP prompt implementations
+ */
+
+import { 
+  generateHumanDecisionPrompt,
+  generateExpertConsultationPrompt,
+  generateCreativeBrainstormPrompt,
+  ALL_PROMPTS,
+  PROMPT_GENERATORS
+} from './index.js';
+
+describe('MCP Prompts', () => {
+  describe('ALL_PROMPTS', () => {
+    it('should export all available prompts', () => {
+      expect(ALL_PROMPTS).toHaveLength(3);
+      expect(ALL_PROMPTS.map(p => p.name)).toEqual([
+        'human-decision',
+        'expert-consultation', 
+        'creative-brainstorm'
+      ]);
+    });
+
+    it('should have valid prompt structures', () => {
+      ALL_PROMPTS.forEach(prompt => {
+        expect(prompt.name).toBeDefined();
+        expect(prompt.description).toBeDefined();
+        expect(prompt.arguments).toBeDefined();
+        expect(Array.isArray(prompt.arguments)).toBe(true);
+      });
+    });
+  });
+
+  describe('PROMPT_GENERATORS', () => {
+    it('should have generators for all prompts', () => {
+      const generatorNames = Object.keys(PROMPT_GENERATORS);
+      const promptNames = ALL_PROMPTS.map(p => p.name);
+      
+      expect(generatorNames.sort()).toEqual(promptNames.sort());
+    });
+  });
+
+  describe('generateHumanDecisionPrompt', () => {
+    it('should generate basic prompt with required args', async () => {
+      const result = await generateHumanDecisionPrompt({
+        context: 'Should we implement feature X?'
+      });
+
+      expect(result.description).toContain('Should we implement feature X?');
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0].role).toBe('user');
+      expect(result.messages[0].content.type).toBe('text');
+      expect(result.messages[0].content.text).toContain('Should we implement feature X?');
+    });
+
+    it('should include optional parameters when provided', async () => {
+      const result = await generateHumanDecisionPrompt({
+        context: 'Database migration decision',
+        options: '1. MySQL 2. PostgreSQL 3. Stay with current',
+        urgency: 'high',
+        domain: 'technical'
+      });
+
+      const text = result.messages[0].content.text;
+      expect(text).toContain('Database migration decision');
+      expect(text).toContain('1. MySQL 2. PostgreSQL 3. Stay with current');
+      expect(text).toContain('high');
+      expect(text).toContain('technical');
+    });
+  });
+
+  describe('generateExpertConsultationPrompt', () => {
+    it('should generate basic prompt with required args', async () => {
+      const result = await generateExpertConsultationPrompt({
+        topic: 'Cloud architecture',
+        expertise_area: 'DevOps Engineering'
+      });
+
+      expect(result.description).toContain('Cloud architecture');
+      expect(result.description).toContain('DevOps Engineering');
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0].role).toBe('user');
+      
+      const text = result.messages[0].content.text;
+      expect(text).toContain('Cloud architecture');
+      expect(text).toContain('DevOps Engineering');
+    });
+
+    it('should include all optional parameters', async () => {
+      const result = await generateExpertConsultationPrompt({
+        topic: 'API design',
+        expertise_area: 'Software Architecture',
+        specific_question: 'How to handle versioning?',
+        background_info: 'RESTful API with 1000+ endpoints',
+        expected_outcome: 'Versioning strategy document'
+      });
+
+      const text = result.messages[0].content.text;
+      expect(text).toContain('API design');
+      expect(text).toContain('How to handle versioning?');
+      expect(text).toContain('RESTful API with 1000+ endpoints');
+      expect(text).toContain('Versioning strategy document');
+    });
+  });
+
+  describe('generateCreativeBrainstormPrompt', () => {
+    it('should generate basic prompt with required args', async () => {
+      const result = await generateCreativeBrainstormPrompt({
+        challenge: 'Design a new mobile app interface'
+      });
+
+      expect(result.description).toContain('Design a new mobile app interface');
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0].role).toBe('user');
+      
+      const text = result.messages[0].content.text;
+      expect(text).toContain('Design a new mobile app interface');
+      expect(text).toContain('7 creative ideas'); // default idea count
+    });
+
+    it('should handle custom idea count and all optional parameters', async () => {
+      const result = await generateCreativeBrainstormPrompt({
+        challenge: 'Improve user onboarding',
+        goal: 'Reduce drop-off rate',
+        constraints: 'Mobile-first, under 5 minutes',
+        target_audience: 'Tech-savvy millennials',
+        inspiration_sources: 'Gaming apps, social media',
+        idea_count: 10
+      });
+
+      const text = result.messages[0].content.text;
+      expect(text).toContain('Improve user onboarding');
+      expect(text).toContain('Reduce drop-off rate');
+      expect(text).toContain('Mobile-first, under 5 minutes');
+      expect(text).toContain('Tech-savvy millennials');
+      expect(text).toContain('Gaming apps, social media');
+      expect(text).toContain('10 creative ideas');
+    });
+  });
+
+  describe('Prompt message format', () => {
+    it('should return valid PromptMessage format for all generators', async () => {
+      const testCases = [
+        () => generateHumanDecisionPrompt({ context: 'Test decision' }),
+        () => generateExpertConsultationPrompt({ topic: 'Test', expertise_area: 'Testing' }),
+        () => generateCreativeBrainstormPrompt({ challenge: 'Test challenge' })
+      ];
+
+      for (const testCase of testCases) {
+        const result = await testCase();
+        
+        expect(result.description).toBeDefined();
+        expect(typeof result.description).toBe('string');
+        expect(result.messages).toBeDefined();
+        expect(Array.isArray(result.messages)).toBe(true);
+        expect(result.messages.length).toBeGreaterThan(0);
+        
+        result.messages.forEach(message => {
+          expect(message.role).toMatch(/^(user|assistant)$/);
+          expect(message.content).toBeDefined();
+          expect(message.content.type).toBe('text');
+          expect(typeof (message.content as any).text).toBe('string');
+          expect((message.content as any).text.length).toBeGreaterThan(0);
+        });
+      }
+    });
+  });
+});

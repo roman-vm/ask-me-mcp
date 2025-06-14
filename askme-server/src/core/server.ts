@@ -2,7 +2,11 @@
  * Server Core
  * 
  * Main MCP server setup and configuration for the AskMeMCP server.
- * Handles tool registration and request routing.
+ * Handles tool and prompt registration, and request routing.
+ * 
+ * Capabilities:
+ * - Tools: Interactive human-in-the-loop tools (ask-one-question, ask-multiple-choice, challenge-hypothesis)
+ * - Prompts: Template-based prompts for human guidance (human-decision, expert-consultation, creative-brainstorm)
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -10,6 +14,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { 
   CallToolRequestSchema, 
   ListToolsRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
   McpError,
   ErrorCode
 } from '@modelcontextprotocol/sdk/types.js';
@@ -23,6 +29,11 @@ import {
   type AskMultipleChoiceArgs,
   type ChallengeHypothesisArgs
 } from '../tools/index.js';
+import { 
+  ALL_PROMPTS,
+  PROMPT_GENERATORS,
+  type PromptName 
+} from '../prompts/index.js';
 import { RequestManager } from './request-manager.js';
 import { notifyBrowser } from './browser-bridge.js';
 
@@ -50,6 +61,9 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
         tools: {
           call: true,
         },
+        prompts: {
+          listChanged: true,
+        },
       },
     }
   );
@@ -63,6 +77,38 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
         inputSchema: tool.inputSchema,
       })),
     };
+  });
+
+  // Register the list prompts handler
+  server.setRequestHandler(ListPromptsRequestSchema, async () => {
+    return {
+      prompts: ALL_PROMPTS.map(prompt => ({
+        name: prompt.name,
+        description: prompt.description,
+        arguments: prompt.arguments,
+      })),
+    };
+  });
+
+  // Register the get prompt handler
+  server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+    const promptName = request.params.name as PromptName;
+    const args = request.params.arguments as Record<string, unknown>;
+    
+    const generator = PROMPT_GENERATORS[promptName];
+    if (!generator) {
+      throw new McpError(ErrorCode.InvalidRequest, `Unknown prompt: ${promptName}`);
+    }
+    
+    try {
+      return await generator(args as any);
+    } catch (error) {
+      console.error(`[ask-me-mcp] Error generating prompt ${promptName}:`, error);
+      throw new McpError(
+        ErrorCode.InternalError, 
+        `Failed to generate prompt: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
   });
 
   // Register the tool call handler
@@ -107,6 +153,7 @@ export async function startMCPServer(server: Server): Promise<void> {
   console.error('[ask-me-mcp] Starting stdio MCP server...');
   console.error('[ask-me-mcp] Process ID:', process.pid);
   console.error('[ask-me-mcp] Node version:', process.version);
+  console.error('[ask-me-mcp] Available capabilities: tools, prompts');
   console.error('[ask-me-mcp] Human responses can be provided at http://localhost:4200');
   console.error('[ask-me-mcp] Make sure the web UI is running: npx nx serve askme-ui');
   

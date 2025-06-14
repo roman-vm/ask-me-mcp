@@ -1,5 +1,22 @@
 # askme-server CLAUDE.md
 
+## Server Modes
+
+The Ask-Me MCP server supports two transport modes:
+
+1. **stdio Transport** (`main.ts`) - For direct integration with Claude Code and other MCP clients
+2. **HTTP/SSE Transport** (`main-http.ts`) - For web-based clients and testing
+
+### Running Different Modes
+
+```bash
+# stdio server (default)
+npx nx serve askme-server
+
+# HTTP server
+npx nx serve-http askme-server
+```
+
 ## Server-Specific Implementation Details
 
 ### MCP Protocol Integration
@@ -43,3 +60,33 @@
 - Validates session headers on all requests except initialize
 - Proper error responses for invalid requests
 - Graceful cleanup on errors
+
+### Browser Events Endpoint
+- **GET /mcp/browser-events**: Custom SSE endpoint for browser UI
+- Works around EventSource API limitation (cannot send custom headers)
+- Accepts session ID as query parameter: `?sessionId=demo`
+- Polls SessionManager every 500ms for queue changes
+- Sends proper SSE formatted messages with `data: {json}\n\n`
+- Includes heartbeat every 30 seconds to keep connection alive
+
+### MCP Request Simulation
+To test the ask-human tool, use:
+```bash
+curl -X POST http://localhost:3000/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "mcp-session-id: demo" \
+  -d '{
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params": {
+      "name": "ask-human",
+      "arguments": {
+        "question": "Your question here",
+        "context": { "key": "value" }
+      }
+    },
+    "id": 2
+  }'
+```
+The request will block until a human responds in the UI.

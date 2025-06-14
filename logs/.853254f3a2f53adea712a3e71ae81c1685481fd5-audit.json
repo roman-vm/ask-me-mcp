@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "/Users/tl/hack/AskMeMCP/logs/.853254f3a2f53adea712a3e71ae81c1685481fd5-audit.json",
+    "files": [
+        {
+            "date": 1749902880806,
+            "name": "/Users/tl/hack/AskMeMCP/logs/mcp-puppeteer-2025-06-14.log",
+            "hash": "3807d6cdac9b6685d51484150c1dc2700b4c8701727962142db1d149ed33e46d"
+        }
+    ],
+    "hashType": "sha256"
+}

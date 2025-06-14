@@ -59,7 +59,7 @@ import { FormsModule } from '@angular/forms';
             placeholder="Enter your response..."
             rows="3"
             [disabled]="isSubmitting"
-            (keydown.enter)="onEnterKey($event)">
+            (keydown)="onKeyDown($event)">
           </textarea>
           <div class="form-actions">
             <span class="char-count" [class.warning]="customResponse.length > 900">
@@ -248,9 +248,9 @@ export class ResponseInputComponent {
     }
   }
 
-  onEnterKey(event: KeyboardEvent) {
+  onKeyDown(event: KeyboardEvent) {
     // Submit on Ctrl+Enter or Cmd+Enter
-    if (event.ctrlKey || event.metaKey) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       this.submitCustomResponse();
     }

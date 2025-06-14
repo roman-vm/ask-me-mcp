@@ -6,7 +6,14 @@
       "Bash(npx jest:*)",
       "Bash(grep:*)",
       "Bash(npx nx run-many:*)",
-      "Bash(touch:*)"
+      "Bash(touch:*)",
+      "Bash(curl:*)",
+      "mcp__puppeteer__puppeteer_screenshot",
+      "mcp__puppeteer__puppeteer_evaluate",
+      "Bash(lsof:*)",
+      "mcp__puppeteer__puppeteer_navigate",
+      "mcp__puppeteer__puppeteer_connect_active_tab",
+      "Bash(node:*)"
     ],
     "deny": []
   }

@@ -2,7 +2,13 @@
   "name": "@ask-me-mcp/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "serve:ui": "npx nx serve askme-ui",
+    "serve:http": "npx nx serve-http askme-server",
+    "serve:stdio": "npx nx serve askme-server",
+    "build": "npx nx run-many --target=build --all",
+    "test": "npx nx run-many --target=test --all"
+  },
   "private": true,
   "devDependencies": {
     "@angular-devkit/core": "~20.0.0",
@@ -61,6 +67,7 @@
     "@angular/platform-browser-dynamic": "~20.0.0",
     "@angular/router": "~20.0.0",
     "@fastify/autoload": "~6.0.3",
+    "@fastify/formbody": "^8.0.2",
     "@fastify/sensible": "~6.0.2",
     "@modelcontextprotocol/sdk": "^1.12.3",
     "axios": "^1.6.0",

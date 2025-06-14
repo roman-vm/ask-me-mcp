@@ -154,7 +154,7 @@ export class McpClientService {
    * Set up the EventSource connection
    */
   private setupEventSource(sessionId: string): void {
-    const url = `${this.baseUrl}/mcp?sessionId=${sessionId}`;
+    const url = `${this.baseUrl}/mcp/browser-events?sessionId=${sessionId}`;
     this.eventSource = new EventSource(url);
 
     this.eventSource.onopen = () => {

@@ -63,3 +63,10 @@
 - EventSource API for SSE (wide support)
 - Notification API with permission handling
 - Graceful degradation when features unavailable
+
+### SSE Connection
+- Connects to `/mcp/browser-events?sessionId={sessionId}` endpoint
+- EventSource API cannot send custom headers (browser limitation)
+- Connection status shown in top-right corner (green = connected, red = disconnected)
+- Automatic reconnection with 5-second delay on connection errors
+- Expects initial message `{ type: 'connected' }` to confirm connection

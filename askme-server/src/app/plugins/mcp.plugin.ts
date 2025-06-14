@@ -23,9 +23,9 @@ async function mcpPlugin(fastify: FastifyInstance) {
 
   // Decorate fastify instance with session manager for access in routes
   fastify.decorate('sessionManager', sessionManager);
-
-  // Register MCP routes
-  await fastify.register(mcpRoute, { sessionManager });
+  
+  // Also add mcpServers map that routes expect
+  fastify.decorate('mcpServers', new Map());
 
   // Cleanup on server close
   fastify.addHook('onClose', async () => {
@@ -35,15 +35,13 @@ async function mcpPlugin(fastify: FastifyInstance) {
 
 // Export as a Fastify plugin
 export default fp(mcpPlugin, {
-  name: 'mcp-plugin',
-  decorators: {
-    fastify: ['sessionManager']
-  }
+  name: 'mcp-plugin'
 });
 
 // TypeScript declaration merging for the decorator
 declare module 'fastify' {
   interface FastifyInstance {
     sessionManager: SessionManager;
+    mcpServers: Map<string, any>;
   }
 }

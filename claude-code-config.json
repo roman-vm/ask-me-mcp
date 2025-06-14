@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "bash",
+      "args": ["/Users/tl/hack/AskMeMCP/run-stdio-server.sh"]
+    }
+  }
+}

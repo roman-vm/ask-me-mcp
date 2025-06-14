@@ -100,7 +100,7 @@ describe('ResponseInputComponent', () => {
     }));
   });
 
-  describe('onEnterKey', () => {
+  describe('onKeyDown', () => {
     it('should submit on Ctrl+Enter', () => {
       const submitSpy = jest.spyOn(component, 'submitCustomResponse');
       component.customResponse = 'Test response';
@@ -110,7 +110,7 @@ describe('ResponseInputComponent', () => {
         ctrlKey: true
       });
       
-      component.onEnterKey(event);
+      component.onKeyDown(event);
       
       expect(submitSpy).toHaveBeenCalled();
     });
@@ -124,7 +124,7 @@ describe('ResponseInputComponent', () => {
         metaKey: true
       });
       
-      component.onEnterKey(event);
+      component.onKeyDown(event);
       
       expect(submitSpy).toHaveBeenCalled();
     });
@@ -136,7 +136,7 @@ describe('ResponseInputComponent', () => {
         key: 'Enter'
       });
       
-      component.onEnterKey(event);
+      component.onKeyDown(event);
       
       expect(submitSpy).not.toHaveBeenCalled();
     });

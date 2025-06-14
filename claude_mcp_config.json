@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "node",
+      "args": ["dist/askme-server/askme-server/src/main.js"],
+      "cwd": "/Users/tl/hack/AskMeMCP"
+    }
+  }
+}

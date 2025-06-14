@@ -61,18 +61,18 @@ export class SessionManager {
    * console.log(sessionId); // e.g., "550e8400-e29b-41d4-a716-446655440000"
    * ```
    */
-  createSession(): string {
-    const sessionId = randomUUID();
-    this.sessions.set(sessionId, {
+  createSession(sessionId?: string): string {
+    const id = sessionId || randomUUID();
+    this.sessions.set(id, {
       info: {
-        id: sessionId,
+        id: id,
         createdAt: new Date(),
         pendingRequests: 0,
         totalRequests: 0
       },
       queue: []
     });
-    return sessionId;
+    return id;
   }
 
   /**

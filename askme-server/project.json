@@ -55,6 +55,25 @@
         }
       }
     },
+    "serve-http": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-server:build",
+        "runBuildTargetDependencies": false,
+        "args": ["main-http.js"]
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "askme-server:build:development"
+        },
+        "production": {
+          "buildTarget": "askme-server:build:production"
+        }
+      }
+    },
     "test": {
       "executor": "@nx/jest:jest",
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],

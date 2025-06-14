@@ -8,8 +8,40 @@ AskMeMCP is a Human-in-the-Loop MCP (Model Context Protocol) Server implemented 
 
 ### Key Components:
 - **askme-ui**: Angular 20+ frontend with reactive UI for displaying and responding to MCP requests
-- **askme-server**: Fastify backend implementing the MCP protocol with multi-session support
+- **askme-server**: MCP server supporting both stdio (for Claude Code) and HTTP/SSE transports
 - **askme-shared**: Shared TypeScript types for MCP communication between frontend and backend
+
+## Claude Code Configuration
+
+To use Ask-Me MCP with Claude Code, add this to your Claude configuration:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "/full/path/to/AskMeMCP/run-stdio-server.sh"
+    }
+  }
+}
+```
+
+Or if you prefer to use node directly:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "node",
+      "args": ["/full/path/to/AskMeMCP/dist/askme-server/askme-server/src/main.js"]
+    }
+  }
+}
+```
+
+**Prerequisites:**
+1. Build the server: `npx nx build askme-server`
+2. Start the web UI: `npx nx serve askme-ui`
+3. Use the full absolute path in the configuration
 
 ## Essential Commands
 
@@ -18,8 +50,9 @@ All commands use Nx and follow the pattern `npx nx <target> <project>`
 ### Development
 ```bash
 # Serve applications (with hot reload)
-npx nx serve askme-ui      # Frontend on http://localhost:4200
-npx nx serve askme-server  # Backend on http://localhost:3000
+npx nx serve askme-ui         # Frontend on http://localhost:4200
+npx nx serve askme-server     # stdio MCP server (for Claude Code)
+npx nx serve-http askme-server # HTTP/SSE server on http://localhost:3000
 
 # Build for production
 npx nx build askme-ui
@@ -107,6 +140,21 @@ npx nx affected:lint
 - Always document well in TSDoc
 - Add examples to the TSDoc 
 - If necessary, add Mermaid diagrams to provide visual explanations of complex code structures or workflows
+
+## Known Issues and Solutions
+
+### Browser SSE Connection
+- The MCP SDK's `StreamableHTTPServerTransport` expects custom headers that browser EventSource cannot send
+- Solution: Created a dedicated `/mcp/browser-events` endpoint for browser clients that:
+  - Accepts session ID as query parameter instead of header
+  - Implements proper SSE protocol (text/event-stream)
+  - Sends initial "connected" event
+  - Uses polling to check for new requests in the session queue
+
+### TypeScript Import Resolution
+- When importing from `@ask-me-mcp/askme-shared` in the server, the build may fail with "Cannot find module" error
+- This is because the shared module needs to be built first and the import resolution can fail
+- Solution: Use generic types (`any`) instead of importing specific types from the shared module in the server routes
 
 ## MCP Protocol Implementation Details
 

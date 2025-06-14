@@ -8,6 +8,7 @@ import {
   generateHumanDecisionPrompt,
   generateExpertConsultationPrompt,
   generateCreativeBrainstormPrompt,
+  generateSuggestFollowUpPrompt,
   ALL_PROMPTS,
   PROMPT_GENERATORS
 } from './index.js';
@@ -15,11 +16,12 @@ import {
 describe('MCP Prompts', () => {
   describe('ALL_PROMPTS', () => {
     it('should export all available prompts', () => {
-      expect(ALL_PROMPTS).toHaveLength(3);
+      expect(ALL_PROMPTS).toHaveLength(4);
       expect(ALL_PROMPTS.map(p => p.name)).toEqual([
         'human-decision',
         'expert-consultation', 
-        'creative-brainstorm'
+        'creative-brainstorm',
+        'suggest-follow-up-questions'
       ]);
     });
 
@@ -140,12 +142,90 @@ describe('MCP Prompts', () => {
     });
   });
 
+  describe('generateSuggestFollowUpPrompt', () => {
+    it('should generate basic prompt with required args', async () => {
+      const result = await generateSuggestFollowUpPrompt({
+        originalQuestion: 'What features should we prioritize?',
+        response: 'User authentication and dashboard improvements are most important'
+      });
+
+      expect(result.description).toContain('What features should we prioritize?');
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0].role).toBe('user');
+      expect(result.messages[0].content.type).toBe('text');
+      
+      const text = result.messages[0].content.text;
+      expect(text).toContain('What features should we prioritize?');
+      expect(text).toContain('User authentication and dashboard improvements are most important');
+      expect(text).toContain('**Response Type:** open'); // default
+    });
+
+    it('should include optional parameters when provided', async () => {
+      const result = await generateSuggestFollowUpPrompt({
+        originalQuestion: 'Which deployment strategy should we use?',
+        response: 'Blue-green deployment seems safer but takes longer',
+        goal: 'Create a deployment plan',
+        responseType: 'multiple-choice'
+      });
+
+      const text = result.messages[0].content.text;
+      expect(text).toContain('Which deployment strategy should we use?');
+      expect(text).toContain('Blue-green deployment seems safer but takes longer');
+      expect(text).toContain('Create a deployment plan');
+      expect(text).toContain('**Response Type:** multiple-choice');
+    });
+
+    it('should handle different response types', async () => {
+      const responseTypes = ['open', 'multiple-choice', 'hypothesis'] as const;
+      
+      for (const responseType of responseTypes) {
+        const result = await generateSuggestFollowUpPrompt({
+          originalQuestion: 'Test question',
+          response: 'Test response',
+          responseType
+        });
+
+        const text = result.messages[0].content.text;
+        expect(text).toContain(`**Response Type:** ${responseType}`);
+      }
+    });
+
+    it('should include structured format instructions', async () => {
+      const result = await generateSuggestFollowUpPrompt({
+        originalQuestion: 'What should we build next?',
+        response: 'Mobile app would be good'
+      });
+
+      const text = result.messages[0].content.text;
+      expect(text).toContain('## Suggested Follow-up Questions');
+      expect(text).toContain('Priority:');
+      expect(text).toContain('Reasoning:');
+      expect(text).toContain('## Analysis Summary');
+      expect(text).toContain('Clarify ambiguities');
+      expect(text).toContain('Drill deeper');
+      expect(text).toContain('Explore implications');
+    });
+
+    it('should truncate long questions in description', async () => {
+      const longQuestion = 'This is a very long question that should be truncated because it exceeds the character limit for descriptions and we want to keep them concise';
+      
+      const result = await generateSuggestFollowUpPrompt({
+        originalQuestion: longQuestion,
+        response: 'Short response'
+      });
+
+      expect(result.description).toContain('...');
+      expect(result.description.length).toBeLessThan(longQuestion.length + 50);
+    });
+  });
+
   describe('Prompt message format', () => {
     it('should return valid PromptMessage format for all generators', async () => {
       const testCases = [
         () => generateHumanDecisionPrompt({ context: 'Test decision' }),
         () => generateExpertConsultationPrompt({ topic: 'Test', expertise_area: 'Testing' }),
-        () => generateCreativeBrainstormPrompt({ challenge: 'Test challenge' })
+        () => generateCreativeBrainstormPrompt({ challenge: 'Test challenge' }),
+        () => generateSuggestFollowUpPrompt({ originalQuestion: 'Test question', response: 'Test response' })
       ];
 
       for (const testCase of testCases) {

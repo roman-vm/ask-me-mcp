@@ -22,6 +22,12 @@ import {
   type CreativeBrainstormArgs 
 } from './creative-brainstorm.prompt.js';
 
+import { 
+  SUGGEST_FOLLOW_UP_PROMPT, 
+  generateSuggestFollowUpPrompt,
+  type SuggestFollowUpArgs 
+} from './suggest-follow-up-questions.prompt.js';
+
 // Export individual prompts
 export { 
   HUMAN_DECISION_PROMPT, 
@@ -41,6 +47,12 @@ export {
   type CreativeBrainstormArgs 
 };
 
+export { 
+  SUGGEST_FOLLOW_UP_PROMPT, 
+  generateSuggestFollowUpPrompt,
+  type SuggestFollowUpArgs 
+};
+
 /**
  * Array of all available prompts for easy registration
  */
@@ -48,6 +60,7 @@ export const ALL_PROMPTS = [
   HUMAN_DECISION_PROMPT,
   EXPERT_CONSULTATION_PROMPT,
   CREATIVE_BRAINSTORM_PROMPT,
+  SUGGEST_FOLLOW_UP_PROMPT,
 ] as const;
 
 /**
@@ -57,6 +70,7 @@ export const PROMPT_GENERATORS = {
   'human-decision': generateHumanDecisionPrompt,
   'expert-consultation': generateExpertConsultationPrompt,
   'creative-brainstorm': generateCreativeBrainstormPrompt,
+  'suggest-follow-up-questions': generateSuggestFollowUpPrompt,
 } as const;
 
 /**

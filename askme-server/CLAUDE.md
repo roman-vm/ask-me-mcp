@@ -26,10 +26,16 @@ askme-server/src/
 │   ├── browser-bridge.ts     # HTTP/SSE communication with browser
 │   ├── request-manager.ts    # Request lifecycle management
 │   └── index.ts              # Core module exports
-└── tools/                     # Individual tool implementations
-    ├── ask-one-question.tool.ts      # Single question tool
-    ├── ask-multiple-choice.tool.ts   # Multiple choice tool
-    └── index.ts                      # Tool exports & registry
+├── tools/                     # Individual tool implementations
+│   ├── ask-one-question.tool.ts      # Single question tool
+│   ├── ask-multiple-choice.tool.ts   # Multiple choice tool
+│   └── index.ts                      # Tool exports & registry
+└── prompts/                   # MCP prompt implementations
+    ├── human-decision.prompt.ts       # Human decision-making prompt
+    ├── expert-consultation.prompt.ts  # Expert guidance prompt
+    ├── creative-brainstorm.prompt.ts  # Creative ideation prompt
+    ├── suggest-follow-up-questions.prompt.ts # Follow-up question generation
+    └── index.ts                       # Prompt exports & registry
 ```
 
 #### Key Components:
@@ -38,6 +44,7 @@ askme-server/src/
 - **Request Management**: `RequestManager` class with Map-based storage for pending requests
 - **Browser Bridge**: Embedded minimal HTTP server on port 3000 for UI communication
 - **Tool Registration**: Centralized tool registration with clean separation of concerns
+- **Prompt Support**: MCP prompts for template-based human guidance and question generation
 
 #### Benefits of Modular Structure:
 - Each tool is in its own file for easier maintenance
@@ -120,3 +127,82 @@ The `ask-multiple-choice` tool now processes an optional `completionStatus` fiel
 - **'drill-deeper'**: Server includes instruction: "Ask follow-up questions to get more detailed information. Use ask-one-question for open-ended follow-ups or ask-multiple-choice for more structured options."
 
 This feature allows humans to explicitly guide the MCP client's next actions, improving the human-in-the-loop workflow efficiency.
+
+## MCP Prompts
+
+The Ask-Me MCP server also provides **prompts** - reusable, parameterized text templates that clients can invoke for consistent question formatting and response guidance.
+
+### Available Prompts
+
+#### suggest-follow-up-questions Prompt
+Generates intelligent follow-up questions based on human responses to maintain effective conversation flow.
+
+```typescript
+// Usage in MCP client
+const prompt = await client.getPrompt('suggest-follow-up-questions', {
+  originalQuestion: "What features should we prioritize for the next release?",
+  response: "User authentication and dashboard improvements are most important",
+  goal: "Create a product roadmap", // optional
+  responseType: "open" // optional: 'open', 'multiple-choice', 'hypothesis'
+});
+```
+
+**Parameters:**
+- `originalQuestion` (required): The initial question that was asked
+- `response` (required): The human response that was received
+- `goal` (optional): The ultimate objective or purpose of the questioning
+- `responseType` (optional): Type of response received (open, multiple-choice, hypothesis)
+
+**Output:** Structured analysis with 3-5 prioritized follow-up questions, each including:
+- Question text formatted for the appropriate response type
+- Priority level (High/Medium/Low)
+- Reasoning for importance
+- Suggested question type (open-ended, multiple-choice, hypothesis)
+- Analysis summary of what additional information would be valuable
+
+#### human-decision Prompt
+Requests human judgment and decision-making for complex scenarios where automated systems need guidance.
+
+```typescript
+const prompt = await client.getPrompt('human-decision', {
+  context: "Should we deploy the new feature to production?",
+  options: "1. Deploy immediately 2. Wait for more testing 3. Deploy to staging first",
+  urgency: "high", // optional: 'low', 'medium', 'high'
+  domain: "technical" // optional
+});
+```
+
+#### expert-consultation Prompt
+Seeks domain-specific expert guidance and recommendations.
+
+```typescript
+const prompt = await client.getPrompt('expert-consultation', {
+  topic: "Cloud architecture optimization",
+  expertise_area: "DevOps Engineering",
+  specific_question: "How to improve deployment pipeline efficiency?", // optional
+  background_info: "Current pipeline takes 45 minutes", // optional
+  expected_outcome: "Concrete optimization recommendations" // optional
+});
+```
+
+#### creative-brainstorm Prompt
+Facilitates creative problem-solving and ideation sessions.
+
+```typescript
+const prompt = await client.getPrompt('creative-brainstorm', {
+  challenge: "Design a new mobile app onboarding experience",
+  goal: "Reduce user drop-off rate", // optional
+  constraints: "Mobile-first, under 3 minutes", // optional
+  target_audience: "Tech-savvy millennials", // optional
+  inspiration_sources: "Gaming apps, social media", // optional
+  idea_count: 7 // optional, default: 7
+});
+```
+
+### Prompt Integration Benefits
+
+- **Consistency**: Standardized question formatting across different contexts
+- **Guidance**: Template-based approach ensures comprehensive coverage of important aspects
+- **Efficiency**: Pre-structured prompts save time and improve question quality
+- **Workflow Enhancement**: `suggest-follow-up-questions` maintains conversation flow in human-in-the-loop scenarios
+- **Domain Expertise**: Specialized prompts for different types of human input (decisions, expertise, creativity)

@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideMarkdown } from 'ngx-markdown';
 import { RequestDisplayComponent } from './request-display.component';
 import { QueuedRequest } from '@ask-me-mcp/askme-shared';
 
@@ -8,7 +10,11 @@ describe('RequestDisplayComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RequestDisplayComponent]
+      imports: [RequestDisplayComponent],
+      providers: [
+        provideHttpClient(),
+        provideMarkdown()
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(RequestDisplayComponent);
@@ -161,6 +167,63 @@ describe('RequestDisplayComponent', () => {
 
       const contextElement = fixture.nativeElement.querySelector('.request-context');
       expect(contextElement).toBeFalsy();
+    });
+  });
+
+  describe('isMarkdownQuestion', () => {
+    it('should detect headers', () => {
+      component.request = createMockRequest({ question: '# Main Title\n\nSome content' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect bold text', () => {
+      component.request = createMockRequest({ question: 'This is **bold** text' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect italic text', () => {
+      component.request = createMockRequest({ question: 'This is *italic* text' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect inline code', () => {
+      component.request = createMockRequest({ question: 'Use `console.log()` for debugging' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect code blocks', () => {
+      component.request = createMockRequest({ question: '```javascript\\nconsole.log("hello");\\n```' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect lists', () => {
+      component.request = createMockRequest({ question: '* Item 1\\n* Item 2' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect ordered lists', () => {
+      component.request = createMockRequest({ question: '1. First item\\n2. Second item' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect blockquotes', () => {
+      component.request = createMockRequest({ question: '> This is a quote' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should detect links', () => {
+      component.request = createMockRequest({ question: 'Visit [Google](https://google.com)' });
+      expect(component.isMarkdownQuestion()).toBe(true);
+    });
+
+    it('should return false for plain text', () => {
+      component.request = createMockRequest({ question: 'This is just plain text without any markdown.' });
+      expect(component.isMarkdownQuestion()).toBe(false);
+    });
+
+    it('should return false for empty question', () => {
+      component.request = createMockRequest({ question: '' });
+      expect(component.isMarkdownQuestion()).toBe(false);
     });
   });
 });

@@ -7,6 +7,9 @@
 - **Signals**: Reactive state management using Angular signals
 - **New Control Flow**: Uses @if and @for instead of *ngIf and *ngFor
 - **Computed Signals**: Used for derived state (currentRequest, selectedCount, etc.)
+- **Markdown Rendering**: Uses ngx-markdown library for rich text display
+  - Automatic markdown detection with regex patterns
+  - Styled to match blueprint theme with custom CSS
 
 ### Component Architecture
 1. **RequestHandlerComponent** (`components/request-handler/request-handler.component.ts`)
@@ -19,6 +22,10 @@
    - Pure presentation component
    - Displays request details with relative timestamps
    - Shows context in collapsible details element
+   - **Markdown Support**: Automatically detects and renders markdown-formatted questions using ngx-markdown
+     - Detects common markdown syntax (headers, bold, italic, code, lists, links, etc.)
+     - Renders with proper styling consistent with blueprint theme
+     - Falls back to plain text for non-markdown questions
 
 3. **ResponseInputComponent** (`components/response-input/response-input.component.ts`)
    - Form component with quick response buttons

@@ -1,5 +1,6 @@
 import { Component, Input, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MarkdownModule } from 'ngx-markdown';
 import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 
 /**
@@ -18,7 +19,7 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
 @Component({
   selector: 'app-request-display',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MarkdownModule],
   template: `
     <article class="request-card" [class.active]="request.status === 'active'">
       <header class="request-header">
@@ -29,7 +30,13 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
       </header>
       
       <div class="request-body">
-        <h3 class="request-question">{{ request.question }}</h3>
+        @if (isMarkdownQuestion()) {
+          <div class="request-question markdown-content">
+            <markdown [data]="request.question"></markdown>
+          </div>
+        } @else {
+          <h3 class="request-question">{{ request.question }}</h3>
+        }
         
         @if (isMultipleChoice()) {
           <div class="multiple-choice-preview">
@@ -109,6 +116,97 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
       font-weight: 500;
       color: var(--text-primary, #333);
       line-height: 1.5;
+    }
+
+    .markdown-content {
+      margin: 0 0 1rem 0;
+    }
+
+    .markdown-content ::ng-deep h1,
+    .markdown-content ::ng-deep h2,
+    .markdown-content ::ng-deep h3,
+    .markdown-content ::ng-deep h4,
+    .markdown-content ::ng-deep h5,
+    .markdown-content ::ng-deep h6 {
+      margin: 0.5rem 0;
+      color: var(--text-primary, #333);
+    }
+
+    .markdown-content ::ng-deep h1 { font-size: 1.5rem; }
+    .markdown-content ::ng-deep h2 { font-size: 1.375rem; }
+    .markdown-content ::ng-deep h3 { font-size: 1.25rem; }
+    .markdown-content ::ng-deep h4 { font-size: 1.125rem; }
+
+    .markdown-content ::ng-deep p {
+      margin: 0.5rem 0;
+      line-height: 1.6;
+    }
+
+    .markdown-content ::ng-deep ul,
+    .markdown-content ::ng-deep ol {
+      margin: 0.5rem 0;
+      padding-left: 1.5rem;
+    }
+
+    .markdown-content ::ng-deep li {
+      margin: 0.25rem 0;
+    }
+
+    .markdown-content ::ng-deep code {
+      background: rgba(64, 164, 223, 0.1);
+      padding: 0.125rem 0.25rem;
+      border-radius: 3px;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 0.875em;
+    }
+
+    .markdown-content ::ng-deep pre {
+      background: rgba(64, 164, 223, 0.05);
+      border: 1px solid rgba(64, 164, 223, 0.2);
+      border-radius: 6px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+    }
+
+    .markdown-content ::ng-deep pre code {
+      background: none;
+      padding: 0;
+    }
+
+    .markdown-content ::ng-deep blockquote {
+      border-left: 4px solid rgba(64, 164, 223, 0.4);
+      background: rgba(64, 164, 223, 0.05);
+      margin: 0.5rem 0;
+      padding: 0.5rem 1rem;
+      font-style: italic;
+    }
+
+    .markdown-content ::ng-deep a {
+      color: #2196f3;
+      text-decoration: none;
+    }
+
+    .markdown-content ::ng-deep a:hover {
+      text-decoration: underline;
+    }
+
+    .markdown-content ::ng-deep table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0.5rem 0;
+    }
+
+    .markdown-content ::ng-deep th,
+    .markdown-content ::ng-deep td {
+      border: 1px solid rgba(64, 164, 223, 0.2);
+      padding: 0.5rem;
+      text-align: left;
+    }
+
+    .markdown-content ::ng-deep th {
+      background: rgba(64, 164, 223, 0.1);
+      font-weight: 600;
     }
 
     .request-context {
@@ -272,5 +370,33 @@ export class RequestDisplayComponent {
 
   formatContext(context: Record<string, unknown>): string {
     return JSON.stringify(context, null, 2);
+  }
+
+  /**
+   * Detect if the question contains markdown syntax
+   */
+  isMarkdownQuestion(): boolean {
+    const question = this.request.question;
+    if (!question) return false;
+
+    // Check for common markdown patterns
+    const markdownPatterns = [
+      /^#{1,6}\s+/m,           // Headers (# ## ### etc.)
+      /\*\*[^*]+\*\*/,         // Bold text
+      /\*[^*]+\*/,             // Italic text (but not **bold**)
+      /`[^`]+`/,               // Inline code
+      /```[\s\S]*?```/,        // Code blocks
+      /^\* /m,                 // Unordered list
+      /^\d+\. /m,              // Ordered list
+      /^\> /m,                 // Blockquote
+      /\[([^\]]+)\]\(([^)]+)\)/, // Links
+      /!\[([^\]]*)\]\(([^)]+)\)/, // Images
+      /\|.*\|/,                // Tables
+      /^---+$/m,               // Horizontal rule
+      /~~[^~]+~~/,             // Strikethrough
+    ];
+
+    // Return true if any pattern matches
+    return markdownPatterns.some(pattern => pattern.test(question));
   }
 }

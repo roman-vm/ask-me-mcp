@@ -12,13 +12,13 @@ import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
  */
 export const ASK_ONE_QUESTION_TOOL = {
   name: 'ask-one-question',
-  description: 'Get free-form text responses when a situation is very unclear and cannot be solved with the other tools. Use ONLY when facing total uncertainty where you don\'t know what you don\'t know. Choose this when the situation is too unclear for structured options (ask-multiple-choice) or specific claims to validate (challenge-hypothesis).',
+  description: 'Get free-form text responses when a situation is very unclear and cannot be solved with the other tools. Use ONLY when facing total uncertainty where you don\'t know what you don\'t know. Choose this when the situation is too unclear for structured options (ask-multiple-choice) or specific claims to validate (challenge-hypothesis). Write your question in markdown format with proper formatting, headers, lists, code blocks, etc. to make it clear and readable for the human.',
   inputSchema: {
     type: 'object',
     properties: {
       question: {
         type: 'string',
-        description: 'The question or request for the human',
+        description: 'The question or request for the human. Write this in markdown format with proper formatting, headers, lists, code blocks, links, etc. to make it clear and readable. Use markdown syntax like # for headers, ** for bold, * for lists, ``` for code blocks, etc.',
       },
       context: {
         type: 'object',

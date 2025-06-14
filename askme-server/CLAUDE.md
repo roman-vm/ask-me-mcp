@@ -72,6 +72,8 @@ From Claude Code or any MCP client connected via stdio:
 ask-one-question "What is your favorite color?"
 ```
 
+**Note**: Questions should be written in markdown format with proper formatting (headers, lists, code blocks, etc.) to make them clear and readable for humans.
+
 #### ask-multiple-choice Tool
 ```
 ask-multiple-choice {

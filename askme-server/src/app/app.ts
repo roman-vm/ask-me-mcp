@@ -6,7 +6,8 @@ import AutoLoad from '@fastify/autoload';
 export interface AppOptions {}
 
 export async function app(fastify: FastifyInstance, opts: AppOptions) {
-  // Place here your custom code!
+  // Register MCP plugin
+  await fastify.register(import('./plugins/mcp.plugin'));
 
   // Do not touch the following lines
 

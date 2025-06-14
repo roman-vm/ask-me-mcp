@@ -1,0 +1,169 @@
+/**
+ * Shared types for MCP human-in-the-loop communication
+ * 
+ * @packageDocumentation
+ * 
+ * This module defines the core types used for communication between
+ * MCP clients, the server, and the web UI in the human-in-the-loop system.
+ * 
+ * @example
+ * ```typescript
+ * import { HumanRequest, HumanResponse } from '@ask-me-mcp/askme-shared';
+ * 
+ * const request: HumanRequest = {
+ *   id: 'req-123',
+ *   sessionId: 'session-456',
+ *   question: 'Please approve this deployment',
+ *   context: {
+ *     environment: 'production',
+ *     changes: ['Update API version', 'Add new feature']
+ *   },
+ *   timestamp: new Date()
+ * };
+ * ```
+ * 
+ * @mermaid
+ * graph TD
+ *   A[MCP Client] -->|HumanRequest| B[Server Queue]
+ *   B -->|QueuedRequest| C[Web UI]
+ *   C -->|HumanResponse| B
+ *   B -->|Response| A
+ */
+
+/**
+ * Request from MCP client for human input
+ */
+export interface HumanRequest {
+  /** Unique request identifier */
+  id: string;
+  
+  /** Session ID this request belongs to */
+  sessionId: string;
+  
+  /** The question or prompt for the human */
+  question: string;
+  
+  /** Optional context data to help the human make a decision */
+  context?: Record<string, unknown>;
+  
+  /** Timestamp when the request was created */
+  timestamp: Date;
+}
+
+/**
+ * Response from human via web UI
+ */
+export interface HumanResponse {
+  /** The request ID this response is for */
+  requestId: string;
+  
+  /** Session ID this response belongs to */
+  sessionId: string;
+  
+  /** The human's response text */
+  response: string;
+  
+  /** Timestamp when the response was submitted */
+  timestamp: Date;
+}
+
+/**
+ * Request in the queue with additional metadata
+ */
+export interface QueuedRequest extends HumanRequest {
+  /** Current status of the request */
+  status: 'pending' | 'active' | 'completed' | 'error';
+  
+  /** Optional response if completed */
+  response?: HumanResponse;
+  
+  /** Error message if status is 'error' */
+  error?: string;
+}
+
+/**
+ * Session information
+ */
+export interface SessionInfo {
+  /** Unique session identifier */
+  id: string;
+  
+  /** When the session was created */
+  createdAt: Date;
+  
+  /** Number of pending requests */
+  pendingRequests: number;
+  
+  /** Total requests processed */
+  totalRequests: number;
+}
+
+/**
+ * WebSocket/SSE message types
+ */
+export enum MessageType {
+  /** New request added to queue */
+  NEW_REQUEST = 'new_request',
+  
+  /** Request status updated */
+  REQUEST_UPDATE = 'request_update',
+  
+  /** Session status changed */
+  SESSION_UPDATE = 'session_update',
+  
+  /** Error occurred */
+  ERROR = 'error'
+}
+
+/**
+ * Server-sent event message structure
+ */
+export interface ServerMessage<T = unknown> {
+  /** Type of message */
+  type: MessageType;
+  
+  /** Message payload */
+  data: T;
+  
+  /** Timestamp of the message */
+  timestamp: Date;
+}
+
+/**
+ * Error response structure
+ */
+export interface ErrorResponse {
+  /** Error code for programmatic handling */
+  code: string;
+  
+  /** Human-readable error message */
+  message: string;
+  
+  /** Additional error details */
+  details?: Record<string, unknown>;
+}
+
+/**
+ * Type guards for runtime type checking
+ */
+export const isHumanRequest = (obj: unknown): obj is HumanRequest => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'id' in obj &&
+    'sessionId' in obj &&
+    'question' in obj &&
+    'timestamp' in obj
+  );
+};
+
+export const isHumanResponse = (obj: unknown): obj is HumanResponse => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'requestId' in obj &&
+    'sessionId' in obj &&
+    'response' in obj &&
+    'timestamp' in obj
+  );
+};

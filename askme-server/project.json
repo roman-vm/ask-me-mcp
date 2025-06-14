@@ -56,8 +56,10 @@
       }
     },
     "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
-        "passWithNoTests": true
+        "jestConfig": "askme-server/jest.config.ts"
       }
     }
   }

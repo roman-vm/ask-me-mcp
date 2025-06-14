@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx nx build:*)",
+      "Bash(npx nx test:*)",
+      "Bash(npx jest:*)",
+      "Bash(grep:*)",
+      "Bash(npx nx run-many:*)",
+      "Bash(touch:*)"
+    ],
+    "deny": []
+  }
+}

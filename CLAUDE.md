@@ -114,10 +114,12 @@ npx nx affected:lint
 ### Backend (askme-server)
 - **Transport**: stdio (stdin/stdout) for MCP communication
 - **Entry**: `askme-server/src/main.ts`
-- **Structure**:
-  - `main.ts` - stdio server with embedded HTTP bridge
-  - `app/mcp/session-manager.ts` - Session and request queue management
+- **Modular Structure** (Restructured following MCP server patterns):
+  - `main.ts` - Minimal entry point
+  - `core/` - Core server functionality (server setup, browser bridge, request management)
+  - `tools/` - Individual tool implementations (ask-one-question, ask-multiple-choice)
 - **Browser bridge port**: 3000 (for UI communication)
+- **Architecture Benefits**: Easy to maintain, test, and extend with new tools
 
 ### Shared Configuration
 - **TypeScript**: Base config in `tsconfig.base.json`
@@ -155,20 +157,25 @@ npx nx affected:lint
 - FIFO queue processing for human requests
 - Embedded HTTP server for browser UI communication
 
-### Key Server Components
-- **Main Server** (`askme-server/src/main.ts`): stdio MCP server with ask-one-question and ask-multiple-choice tools
-- **SessionManager** (`askme-server/src/app/mcp/session-manager.ts`): Manages request queues and response handling
+### Key Server Components (Restructured)
+- **Main Server** (`askme-server/src/main.ts`): Minimal entry point that orchestrates core modules
+- **Core Modules** (`askme-server/src/core/`):
+  - `server.ts`: MCP server setup and tool registration
+  - `browser-bridge.ts`: HTTP/SSE communication with browser UI
+  - `request-manager.ts`: Request lifecycle and storage management
+- **Tools** (`askme-server/src/tools/`): Individual tool implementations with clean separation
 - **Browser Bridge**: Minimal HTTP server on port 3000 for UI communication
 
 ### Frontend Architecture
 - Uses Angular signals for reactive state management
 - Real-time communication with backend via EventSource API
 - Browser notifications for new requests
+- **Blueprint Paper Background**: Authentic oldschool technical drawing aesthetic with millimeter grid
 - Component structure:
-  - **SessionComponent**: Main container managing the MCP session UI
+  - **RequestHandlerComponent**: Main container with direct request/response handling
   - **RequestDisplayComponent**: Shows human request details
-  - **ResponseInputComponent**: Form for human responses with quick actions
-  - **RequestQueueComponent**: Displays pending requests in FIFO order
+  - **ResponseInputComponent**: Form for human responses with quick actions  
+  - **MultipleChoiceResponseComponent**: Enhanced with priority arrows and "why" fields
 
 ### Testing Approach
 - Test-driven development with comprehensive test coverage

@@ -14,12 +14,37 @@ npx nx serve askme-server
 node dist/askme-server/askme-server/src/main.js
 ```
 
-### Architecture
+### Modular Architecture (Restructured)
 
+The server follows MCP server patterns with a clean modular structure:
+
+```
+askme-server/src/
+├── main.ts                    # Minimal entry point
+├── core/                      # Core server functionality
+│   ├── server.ts             # MCP server setup & tool registration
+│   ├── browser-bridge.ts     # HTTP/SSE communication with browser
+│   ├── request-manager.ts    # Request lifecycle management
+│   └── index.ts              # Core module exports
+└── tools/                     # Individual tool implementations
+    ├── ask-one-question.tool.ts      # Single question tool
+    ├── ask-multiple-choice.tool.ts   # Multiple choice tool
+    └── index.ts                      # Tool exports & registry
+```
+
+#### Key Components:
 - **Transport**: Uses `StdioServerTransport` for stdin/stdout communication
 - **MCP SDK**: Implements the Model Context Protocol using `@modelcontextprotocol/sdk`
-- **Request Management**: Simple Map-based storage for pending requests with promise-based resolution
+- **Request Management**: `RequestManager` class with Map-based storage for pending requests
 - **Browser Bridge**: Embedded minimal HTTP server on port 3000 for UI communication
+- **Tool Registration**: Centralized tool registration with clean separation of concerns
+
+#### Benefits of Modular Structure:
+- Each tool is in its own file for easier maintenance
+- Core services are separated for better testability
+- Easy to add new tools by creating new files in tools/ directory
+- Follows established patterns from official MCP servers
+- Clean imports and proper TypeScript typing
 
 ### Browser Bridge Endpoints
 

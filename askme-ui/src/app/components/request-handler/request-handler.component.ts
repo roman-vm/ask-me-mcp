@@ -75,17 +75,18 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      background: var(--bg-primary, #f5f5f5);
+      background: transparent; /* Show blueprint grid background */
     }
 
     .handler-header {
-      background: var(--bg-secondary, #fff);
-      border-bottom: 1px solid var(--border-color, #e0e0e0);
+      background: rgba(255, 255, 255, 0.95);
+      border-bottom: 1px solid rgba(64, 164, 223, 0.3);
       padding: 1rem 2rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(4px);
     }
 
     .handler-header h1 {
@@ -139,9 +140,11 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
       text-align: center;
       max-width: 500px;
       padding: 3rem;
-      background: var(--bg-secondary, #fff);
+      background: rgba(255, 255, 255, 0.95);
       border-radius: 12px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(64, 164, 223, 0.3);
     }
 
     .waiting-message h2 {
@@ -159,7 +162,8 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
     .connection-info {
       padding: 1rem;
       border-radius: 8px;
-      background: #f8f9fa;
+      background: rgba(248, 249, 250, 0.9);
+      border: 1px solid rgba(64, 164, 223, 0.2);
     }
 
     .status-text {

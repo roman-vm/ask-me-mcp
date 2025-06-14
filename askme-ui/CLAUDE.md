@@ -54,6 +54,32 @@
 - Default redirect to `/request-handler`
 - Lazy loaded components for better performance
 
+### Blueprint Paper Background Theme
+
+The UI features an authentic oldschool blueprint paper background implemented globally:
+
+#### Implementation:
+- **Global background**: Applied to `body` element in `styles.scss`
+- **Multi-layer grid system**:
+  - Fine lines (4px/1mm) - subtle detail grid
+  - Medium lines (20px/5mm) - reference grid
+  - Major lines (40px/10mm) - measurement grid
+- **Classic blueprint colors**: Dark blue background (#0d1929) with light blue grid lines
+- **Paper texture**: Subtle radial gradient noise overlay
+- **Fixed attachment**: Grid stays in place during scrolling
+
+#### Component Transparency:
+- All component backgrounds use `rgba()` with 85-95% opacity
+- Semi-transparent overlays with `backdrop-filter: blur()` for modern glass effect
+- Blueprint-themed borders using blue accent colors
+- Grid is visible behind all content on every page including waiting states
+
+#### Visual Design:
+- Maintains excellent text readability on semi-transparent backgrounds
+- Professional technical drawing aesthetic
+- Grid visible behind question cards, headers, waiting messages, and all UI elements
+- Preserves all functionality while adding authentic engineering/blueprint look
+
 ### State Management
 - All state managed through signals in services
 - Components expose service signals directly

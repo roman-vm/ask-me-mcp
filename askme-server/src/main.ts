@@ -4,7 +4,7 @@
  * MCP Server for Human-in-the-Loop - stdio transport
  * 
  * This server implements the Model Context Protocol with stdio transport,
- * allowing MCP clients like Claude Code to interact with the ask-human tool
+ * allowing MCP clients like Claude Code to interact with human input tools
  * through standard input/output.
  */
 
@@ -16,12 +16,15 @@ import {
   McpError,
   ErrorCode
 } from '@modelcontextprotocol/sdk/types.js';
-import { SessionManager } from './app/mcp/session-manager';
-import { HumanRequest, HumanResponse } from '@ask-me-mcp/askme-shared';
+import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 import * as http from 'http';
 
-// Create a single session manager instance
-const sessionManager = new SessionManager();
+// Simple in-memory storage for pending requests
+const pendingRequests = new Map<string, {
+  requestId: string;
+  resolve: (response: any) => void;
+  reject: (error: any) => void;
+}>();
 
 // Create the MCP server with our tools
 const server = new Server(
@@ -44,8 +47,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   return {
     tools: [
       {
-        name: 'ask-human',
-        description: 'Request human input or decision through a web interface',
+        name: 'ask-one-question',
+        description: 'Request human input by asking one question through a web interface',
         inputSchema: {
           type: 'object',
           properties: {
@@ -69,70 +72,222 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           required: ['question'],
         },
       },
+      {
+        name: 'ask-multiple-choice',
+        description: 'Request human input through multiple choice questions with selectable options and comments',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            questions: {
+              type: 'array',
+              description: 'Array of questions with multiple choice options',
+              items: {
+                type: 'object',
+                properties: {
+                  text: {
+                    type: 'string',
+                    description: 'The question text',
+                  },
+                  options: {
+                    type: 'array',
+                    description: 'Array of option texts',
+                    items: {
+                      type: 'string',
+                    },
+                  },
+                },
+                required: ['text', 'options'],
+              },
+            },
+          },
+          required: ['questions'],
+        },
+      },
     ],
   };
 });
 
 // Register the tool call handler
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  if (request.params.name !== 'ask-human') {
-    throw new McpError(ErrorCode.InvalidRequest, `Unknown tool: ${request.params.name}`);
+  const toolName = request.params.name;
+  
+  if (toolName === 'ask-one-question') {
+    return await handleAskOneQuestion(request);
+  } else if (toolName === 'ask-multiple-choice') {
+    return await handleAskMultipleChoice(request);
+  } else {
+    throw new McpError(ErrorCode.InvalidRequest, `Unknown tool: ${toolName}`);
   }
+});
 
+// Handler for ask-one-question tool
+async function handleAskOneQuestion(request: any) {
   const { question, context, options } = request.params.arguments as {
     question: string;
     context?: Record<string, unknown>;
     options?: string[];
   };
 
-  // Use the demo session that the browser expects
-  const sessionId = 'demo';
-  
-  // Ensure session exists
-  if (!sessionManager.getSession(sessionId)) {
-    sessionManager.createSession(sessionId);
-  }
-
-  // Create the human request
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  const humanRequest: HumanRequest = {
-    id: requestId,
-    sessionId,
-    question,
-    context: context || (options ? { options } : undefined),
-    timestamp: new Date(),
+
+  console.error(`[ask-one-question] New request: ${requestId}`);
+  console.error(`[ask-one-question] Question: ${question}`);
+  if (options) {
+    console.error(`[ask-one-question] Options: ${options.join(', ')}`);
+  }
+  console.error(`[ask-one-question] Please respond at http://localhost:4200`);
+
+  // Create a promise that will be resolved when the human responds
+  return new Promise((resolve, reject) => {
+    pendingRequests.set(requestId, { requestId, resolve, reject });
+    
+    // Send the request to the browser via server-sent events
+    notifyBrowser({
+      type: 'new_request',
+      data: {
+        id: requestId,
+        question,
+        context: context || (options ? { options } : undefined),
+        timestamp: new Date(),
+        type: 'single-question',
+      },
+    });
+
+    // Set a timeout to prevent indefinite waiting
+    setTimeout(() => {
+      if (pendingRequests.has(requestId)) {
+        pendingRequests.delete(requestId);
+        reject(new Error('Request timeout'));
+      }
+    }, 300000); // 5 minutes timeout
+  });
+}
+
+// Handler for ask-multiple-choice tool
+async function handleAskMultipleChoice(request: any) {
+  const { questions } = request.params.arguments as {
+    questions: Array<{
+      text: string;
+      options: string[];
+    }>;
   };
 
-  console.error(`[ask-human] New request: ${humanRequest.id}`);
-  console.error(`[ask-human] Question: ${question}`);
-  if (options) {
-    console.error(`[ask-human] Options: ${options.join(', ')}`);
-  }
-  console.error(`[ask-human] Please respond at http://localhost:4200`);
+  const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  
+  // Transform input format to internal format
+  const multipleChoiceQuestions: MultipleChoiceQuestion[] = questions.map((q, qIndex) => ({
+    id: `q-${qIndex}`,
+    text: q.text,
+    options: q.options.map((optionText, optIndex) => ({
+      id: `q-${qIndex}-opt-${optIndex}`,
+      text: optionText,
+      selected: false,
+      comment: undefined,
+      importance: undefined,
+      wontAnswer: false,
+    })),
+  }));
 
-  // Queue the request and wait for response
-  try {
-    sessionManager.queueRequest(sessionId, humanRequest);
-    const response = await sessionManager.waitForResponse(sessionId, requestId);
+  console.error(`[ask-multiple-choice] New request: ${requestId}`);
+  console.error(`[ask-multiple-choice] Questions: ${questions.length}`);
+  questions.forEach((q, i) => {
+    console.error(`[ask-multiple-choice] Q${i + 1}: ${q.text}`);
+    console.error(`[ask-multiple-choice] Options: ${q.options.join(', ')}`);
+  });
+  console.error(`[ask-multiple-choice] Please respond at http://localhost:4200`);
+
+  // Create a promise that will be resolved when the human responds
+  return new Promise((resolve, reject) => {
+    pendingRequests.set(requestId, { 
+      requestId, 
+      resolve: (response) => {
+        // Format the response for the MCP client
+        let responseText = 'Multiple Choice Response:\n\n';
+        
+        if (response.type === 'multiple-choice' && response.questions) {
+          response.questions.forEach((question: MultipleChoiceQuestion, qIndex: number) => {
+            responseText += `Question ${qIndex + 1}: "${question.text}"\n`;
+            
+            // Check if any option has wontAnswer=true for this question
+            const hasWontAnswer = question.options.some(option => option.wontAnswer);
+            
+            if (hasWontAnswer) {
+              responseText += `Status: Unanswered (User chose "Won't answer")\n`;
+            } else {
+              question.options.forEach((option) => {
+                const checkmark = option.selected ? '✓' : '✗';
+                responseText += `- ${checkmark} ${option.text}`;
+                
+                // Add importance stars if selected and has importance rating
+                if (option.selected && option.importance && option.importance > 0) {
+                  const stars = '★'.repeat(option.importance) + '☆'.repeat(5 - option.importance);
+                  responseText += ` [Importance: ${stars} (${option.importance}/5)]`;
+                }
+                
+                if (option.comment) {
+                  responseText += ` (Comment: ${option.comment})`;
+                }
+                responseText += '\n';
+              });
+            }
+            responseText += '\n';
+          });
+        } else {
+          responseText += 'No response provided';
+        }
+        
+        resolve({
+          content: [
+            {
+              type: 'text',
+              text: responseText,
+            },
+          ],
+        });
+      },
+      reject 
+    });
     
-    console.error(`[ask-human] Response received: ${response.response}`);
-    
-    return {
-      content: [
-        {
-          type: 'text',
-          text: response.response,
+    // Send the request to the browser via server-sent events
+    notifyBrowser({
+      type: 'new_request',
+      data: {
+        id: requestId,
+        question: `Multiple Choice: ${questions.length} question(s)`,
+        context: { 
+          type: 'multiple-choice',
+          questions: multipleChoiceQuestions 
         },
-      ],
-    };
-  } catch (error) {
-    console.error('[ask-human] Error:', error);
-    throw new McpError(
-      ErrorCode.InternalError,
-      `Failed to get human response: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
-  }
-});
+        timestamp: new Date(),
+        type: 'multiple-choice',
+      },
+    });
+
+    // Set a timeout to prevent indefinite waiting
+    setTimeout(() => {
+      if (pendingRequests.has(requestId)) {
+        pendingRequests.delete(requestId);
+        reject(new Error('Request timeout'));
+      }
+    }, 300000); // 5 minutes timeout
+  });
+}
+
+// Store SSE connections
+const sseConnections = new Set<http.ServerResponse>();
+
+// Notify all browser connections of new requests
+function notifyBrowser(message: any) {
+  const data = `data: ${JSON.stringify(message)}\n\n`;
+  sseConnections.forEach(res => {
+    try {
+      res.write(data);
+    } catch (error) {
+      // Remove dead connections
+      sseConnections.delete(res);
+    }
+  });
+}
 
 // Start a minimal HTTP server for browser communication
 function startBrowserBridge() {
@@ -140,7 +295,7 @@ function startBrowserBridge() {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, mcp-session-id');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(200);
@@ -152,8 +307,6 @@ function startBrowserBridge() {
     
     // Browser SSE endpoint
     if (url.pathname === '/mcp/browser-events' && req.method === 'GET') {
-      const sessionId = url.searchParams.get('sessionId') || 'demo';
-      
       // Set SSE headers
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
@@ -164,42 +317,26 @@ function startBrowserBridge() {
       // Send initial connection
       res.write('data: {"type":"connected"}\n\n');
 
-      // Track sent requests
-      const sentRequestIds = new Set<string>();
+      // Add to connections
+      sseConnections.add(res);
 
-      // Poll for queue changes
-      const pollInterval = setInterval(() => {
-        const session = sessionManager.getSession(sessionId);
-        if (session) {
-          const queue = sessionManager.getQueue(sessionId);
-          queue.forEach(request => {
-            if (!sentRequestIds.has(request.id)) {
-              sentRequestIds.add(request.id);
-              res.write(`data: ${JSON.stringify({
-                type: 'new_request',
-                data: request,
-                timestamp: new Date()
-              })}\n\n`);
-            } else if (request.status === 'completed' || request.status === 'error') {
-              res.write(`data: ${JSON.stringify({
-                type: 'request_update',
-                data: request,
-                timestamp: new Date()
-              })}\n\n`);
-            }
-          });
-        }
-      }, 500);
+      // Cleanup on disconnect
+      req.on('close', () => {
+        sseConnections.delete(res);
+      });
 
       // Heartbeat
       const heartbeat = setInterval(() => {
-        res.write(':heartbeat\n\n');
+        try {
+          res.write(':heartbeat\n\n');
+        } catch {
+          clearInterval(heartbeat);
+          sseConnections.delete(res);
+        }
       }, 30000);
 
-      // Cleanup
       req.on('close', () => {
         clearInterval(heartbeat);
-        clearInterval(pollInterval);
       });
     }
     // Response endpoint
@@ -209,18 +346,37 @@ function startBrowserBridge() {
       req.on('end', () => {
         try {
           const data = JSON.parse(body);
-          const sessionId = req.headers['mcp-session-id'] as string || 'demo';
+          console.error('[browser-bridge] Received response:', JSON.stringify(data, null, 2));
           
-          sessionManager.submitResponse(sessionId, {
-            requestId: data.requestId,
-            sessionId,
-            response: data.response,
-            timestamp: new Date(),
-          });
+          const pendingRequest = pendingRequests.get(data.requestId);
+          if (pendingRequest) {
+            pendingRequests.delete(data.requestId);
+            
+            if (data.type === 'multiple-choice') {
+              // Handle multiple choice response
+              pendingRequest.resolve({
+                type: 'multiple-choice',
+                questions: data.questions
+              });
+            } else {
+              // Handle single question response
+              pendingRequest.resolve({
+                content: [
+                  {
+                    type: 'text',
+                    text: data.response,
+                  },
+                ],
+              });
+            }
+          } else {
+            console.error('[browser-bridge] No pending request found for ID:', data.requestId);
+          }
 
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: true }));
         } catch (error) {
+          console.error('[browser-bridge] Error processing response:', error);
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Invalid request' }));
         }

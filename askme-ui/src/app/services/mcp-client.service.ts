@@ -1,160 +1,95 @@
-import { Injectable, signal, computed, effect } from '@angular/core';
+import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable, throwError, BehaviorSubject } from 'rxjs';
 import { 
   HumanRequest, 
-  HumanResponse, 
-  ServerMessage, 
-  MessageType,
-  QueuedRequest 
+  QueuedRequest,
+  MultipleChoiceQuestion
 } from '@ask-me-mcp/askme-shared';
 
 /**
- * Service for communicating with the MCP server
+ * Simplified MCP client service
  * 
  * @remarks
  * This service manages the real-time connection to the MCP server
  * using Server-Sent Events (SSE) and HTTP POST for responses.
- * It uses Angular signals for reactive state management.
- * 
- * @example
- * ```typescript
- * const mcpClient = inject(McpClientService);
- * 
- * // Connect to a session
- * mcpClient.connect(sessionId);
- * 
- * // React to new requests
- * effect(() => {
- *   const activeRequest = mcpClient.activeRequest();
- *   if (activeRequest) {
- *     console.log('New request:', activeRequest.question);
- *   }
- * });
- * 
- * // Send a response
- * mcpClient.sendResponse(requestId, 'Approved').subscribe();
- * ```
- * 
- * @mermaid
- * graph LR
- *   Service[MCP Client Service] -->|SSE| Server[MCP Server]
- *   Server -->|New Requests| Service
- *   Service -->|Signals| UI[Angular Components]
- *   UI -->|sendResponse| Service
- *   Service -->|HTTP POST| Server
+ * No session management - just direct request/response handling.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class McpClientService {
-  private readonly baseUrl = 'http://localhost:3000';
-  private eventSource?: EventSource;
-  private reconnectTimeout?: number;
-  private reconnectDelay = 5000; // 5 seconds
+  private http = inject(HttpClient);
+  private baseUrl = 'http://localhost:3000';
+  private eventSource: EventSource | null = null;
+  
+  // Simple reactive state
+  connected = signal(false);
+  private requestsSubject = new BehaviorSubject<QueuedRequest[]>([]);
+  requests = this.requestsSubject.asObservable();
 
   /**
-   * Current session ID
-   */
-  readonly sessionId = signal<string | null>(null);
-
-  /**
-   * Connection status
-   */
-  readonly connected = signal(false);
-
-  /**
-   * List of requests in the queue
-   */
-  readonly requests = signal<QueuedRequest[]>([]);
-
-  /**
-   * Currently active request (first pending)
-   */
-  readonly activeRequest = computed(() => {
-    const reqs = this.requests();
-    return reqs.find(r => r.status === 'pending' || r.status === 'active') || null;
-  });
-
-  /**
-   * Total number of requests
-   */
-  readonly requestCount = computed(() => this.requests().length);
-
-  /**
-   * Number of pending requests
-   */
-  readonly pendingCount = computed(() => 
-    this.requests().filter(r => r.status === 'pending' || r.status === 'active').length
-  );
-
-  constructor(private http: HttpClient) {
-    // Log connection status changes
-    effect(() => {
-      console.log('MCP Client connection status:', this.connected());
-    });
-  }
-
-  /**
-   * Connect to an MCP session
-   * 
-   * @param sessionId - The session ID to connect to
+   * Connect to the MCP server
    */
   connect(sessionId: string): void {
-    this.disconnect();
+    if (this.eventSource) {
+      this.disconnect();
+    }
     
-    this.sessionId.set(sessionId);
-    this.setupEventSource(sessionId);
+    this.setupEventSource();
   }
 
   /**
-   * Disconnect from the current session
+   * Disconnect from the MCP server
    */
   disconnect(): void {
     if (this.eventSource) {
       this.eventSource.close();
-      this.eventSource = undefined;
+      this.eventSource = null;
     }
-    
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = undefined;
-    }
-    
-    this.sessionId.set(null);
     this.connected.set(false);
-    this.requests.set([]);
+    this.requestsSubject.next([]);
   }
 
   /**
-   * Send a response for a request
-   * 
-   * @param requestId - The request ID to respond to
-   * @param response - The human's response text
-   * @returns Observable that completes when response is sent
+   * Send a simple text response
    */
   sendResponse(requestId: string, response: string): Observable<any> {
-    const sessionId = this.sessionId();
-    if (!sessionId) {
-      return throwError(() => new Error('Not connected to session'));
-    }
-
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'mcp-session-id': sessionId
     });
 
     return this.http.post(`${this.baseUrl}/mcp/response`, {
       requestId,
-      response
+      response,
+      type: 'single-question'
     }, { headers });
+  }
+
+  /**
+   * Send a multiple choice response
+   */
+  sendMultipleChoiceResponse(requestId: string, questions: MultipleChoiceQuestion[]): Observable<any> {
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+    });
+
+    const payload = {
+      requestId,
+      type: 'multiple-choice',
+      questions
+    };
+
+    console.log('McpClient: Sending multiple choice response:', payload);
+
+    return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });
   }
 
   /**
    * Set up the EventSource connection
    */
-  private setupEventSource(sessionId: string): void {
-    const url = `${this.baseUrl}/mcp/browser-events?sessionId=${sessionId}`;
+  private setupEventSource(): void {
+    const url = `${this.baseUrl}/mcp/browser-events`;
     this.eventSource = new EventSource(url);
 
     this.eventSource.onopen = () => {
@@ -164,7 +99,7 @@ export class McpClientService {
 
     this.eventSource.onmessage = (event) => {
       try {
-        const message: ServerMessage = JSON.parse(event.data);
+        const message = JSON.parse(event.data);
         this.handleMessage(message);
       } catch (error) {
         console.error('Failed to parse SSE message:', error);
@@ -175,46 +110,38 @@ export class McpClientService {
       console.error('SSE connection error:', error);
       this.connected.set(false);
       
-      // Attempt reconnection
-      if (!this.reconnectTimeout) {
-        this.reconnectTimeout = window.setTimeout(() => {
-          this.reconnectTimeout = undefined;
-          if (this.sessionId()) {
-            console.log('Attempting to reconnect...');
-            this.setupEventSource(this.sessionId()!);
-          }
-        }, this.reconnectDelay);
-      }
+      // Attempt reconnection after 5 seconds
+      setTimeout(() => {
+        console.log('Attempting to reconnect...');
+        this.setupEventSource();
+      }, 5000);
     };
   }
 
   /**
-   * Handle incoming server messages
+   * Handle incoming SSE messages
    */
-  private handleMessage(message: ServerMessage): void {
+  private handleMessage(message: any): void {
+    console.log('Received message:', message);
+    
     switch (message.type) {
-      case MessageType.NEW_REQUEST:
-        const request = message.data as HumanRequest;
-        this.requests.update(requests => [...requests, {
-          ...request,
-          status: 'pending'
-        }]);
+      case 'connected':
+        console.log('Connected to server');
         break;
-
-      case MessageType.REQUEST_UPDATE:
-        const update = message.data as QueuedRequest;
-        this.requests.update(requests => 
-          requests.map(r => r.id === update.id ? update : r)
-        );
+        
+      case 'new_request':
+        const request: QueuedRequest = {
+          ...message.data,
+          status: 'active'
+        };
+        console.log('New request received:', request);
+        
+        // Replace any existing requests (simple single-request model)
+        this.requestsSubject.next([request]);
         break;
-
-      case MessageType.SESSION_UPDATE:
-        // Handle session updates if needed
-        break;
-
-      case MessageType.ERROR:
-        console.error('Server error:', message.data);
-        break;
+        
+      default:
+        console.log('Unknown message type:', message.type);
     }
   }
 }

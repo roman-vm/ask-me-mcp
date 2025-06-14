@@ -6,13 +6,13 @@
 - **Standalone Components**: All components use the standalone: true flag
 - **Signals**: Reactive state management using Angular signals
 - **New Control Flow**: Uses @if and @for instead of *ngIf and *ngFor
-- **Computed Signals**: Used for derived state (activeRequest, requestCount, etc.)
+- **Computed Signals**: Used for derived state (currentRequest, selectedCount, etc.)
 
 ### Component Architecture
-1. **SessionComponent** (`components/session/session.component.ts`)
+1. **RequestHandlerComponent** (`components/request-handler/request-handler.component.ts`)
    - Main container component
    - Manages MCP client connection
-   - Handles routing parameters for session ID
+   - Direct request/response handling without sessions or queues
    - Requests notification permissions on init
 
 2. **RequestDisplayComponent** (`components/request-display/request-display.component.ts`)
@@ -25,17 +25,17 @@
    - Custom response textarea with character limit (1000)
    - Ctrl/Cmd+Enter to submit
 
-4. **RequestQueueComponent** (`components/request-queue/request-queue.component.ts`)
-   - Shows FIFO queue with position numbers
-   - Visual status indicators with pulse animation for active requests
-   - Compact view for sidebar display
+4. **MultipleChoiceResponseComponent** (`components/multiple-choice-response/multiple-choice-response.component.ts`)
+   - Handles multiple choice questions with selectable options
+   - Expandable comment fields for each option
+   - Selection summary and bulk actions
 
 ### Service Layer
 - **McpClientService**: 
   - Manages SSE connection via EventSource API
-  - Reactive state with signals
+  - Reactive state with signals for single request handling
   - Auto-reconnection with 5-second delay
-  - HTTP POST for sending responses
+  - HTTP POST for sending responses (single question and multiple choice)
   
 - **NotificationService**:
   - Wrapper around browser Notification API
@@ -50,8 +50,8 @@
 - Text content assertions need .trim() due to Angular formatting
 
 ### Routing
-- Single route: `/session/:sessionId`
-- Default redirect to `/session/demo`
+- Single route: `/request-handler`
+- Default redirect to `/request-handler`
 - Lazy loaded components for better performance
 
 ### State Management
@@ -65,8 +65,9 @@
 - Graceful degradation when features unavailable
 
 ### SSE Connection
-- Connects to `/mcp/browser-events?sessionId={sessionId}` endpoint
+- Connects to `/mcp/browser-events` endpoint (no session ID needed)
 - EventSource API cannot send custom headers (browser limitation)
 - Connection status shown in top-right corner (green = connected, red = disconnected)
 - Automatic reconnection with 5-second delay on connection errors
 - Expects initial message `{ type: 'connected' }` to confirm connection
+- Single request model - replaces any existing request with new incoming request

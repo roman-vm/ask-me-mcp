@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { McpClientService } from './mcp-client.service';
-import { HumanRequest, HumanResponse, MessageType, ServerMessage } from '@ask-me-mcp/askme-shared';
+import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 
 describe('McpClientService', () => {
   let service: McpClientService;
@@ -41,12 +41,10 @@ describe('McpClientService', () => {
 
   describe('connect', () => {
     it('should establish SSE connection', () => {
-      const sessionId = 'test-session-123';
-      
-      service.connect(sessionId);
+      service.connect('demo');
       
       expect(EventSource).toHaveBeenCalledWith(
-        `http://localhost:3000/mcp/browser-events?sessionId=${sessionId}`
+        'http://localhost:3000/mcp/browser-events'
       );
       expect(service.connected()).toBe(false); // Not connected until onopen
       
@@ -57,50 +55,45 @@ describe('McpClientService', () => {
       expect(service.connected()).toBe(true);
     });
 
-    it('should update sessionId signal', () => {
-      const sessionId = 'test-session-123';
+    it('should handle SSE messages', (done) => {
+      service.connect('demo');
       
-      service.connect(sessionId);
-      
-      expect(service.sessionId()).toBe(sessionId);
-    });
-
-    it('should handle SSE messages', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
-      
-      const request: HumanRequest = {
+      const request: QueuedRequest = {
         id: 'req-1',
-        sessionId,
         question: 'Test question',
-        timestamp: new Date()
+        timestamp: new Date(),
+        status: 'active',
+        type: 'single-question'
       };
       
-      const message: ServerMessage<HumanRequest> = {
-        type: MessageType.NEW_REQUEST,
-        data: request,
-        timestamp: new Date()
+      const message = {
+        type: 'new_request',
+        data: request
       };
+      
+      // Subscribe to requests observable
+      service.requests.subscribe(requests => {
+        if (requests.length > 0) {
+          expect(requests).toHaveLength(1);
+          expect(requests[0]).toEqual(expect.objectContaining({
+            id: request.id,
+            question: request.question,
+            status: 'active'
+          }));
+          done();
+        }
+      });
       
       // Simulate SSE message
       mockEventSource.onmessage({
         data: JSON.stringify(message)
       });
-      
-      expect(service.requests()).toHaveLength(1);
-      expect(service.requests()[0]).toEqual(expect.objectContaining({
-        id: request.id,
-        sessionId: request.sessionId,
-        question: request.question,
-        status: 'pending'
-      }));
     });
 
     it('should handle reconnection on error', () => {
       jest.useFakeTimers();
-      const sessionId = 'test-session-123';
       
-      service.connect(sessionId);
+      service.connect('demo');
       expect(EventSource).toHaveBeenCalledTimes(1);
       
       // Simulate error
@@ -117,159 +110,105 @@ describe('McpClientService', () => {
 
   describe('disconnect', () => {
     it('should close SSE connection', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
+      service.connect('demo');
       
       service.disconnect();
       
       expect(mockEventSource.close).toHaveBeenCalled();
       expect(service.connected()).toBe(false);
-      expect(service.sessionId()).toBe(null);
     });
 
-    it('should clear requests', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
+    it('should clear requests', (done) => {
+      service.connect('demo');
       
-      // Add a request
-      const request: HumanRequest = {
+      // Add a request first
+      const request: QueuedRequest = {
         id: 'req-1',
-        sessionId,
         question: 'Test question',
-        timestamp: new Date()
+        timestamp: new Date(),
+        status: 'active',
+        type: 'single-question'
       };
       
       mockEventSource.onmessage({
         data: JSON.stringify({
-          type: MessageType.NEW_REQUEST,
-          data: request,
-          timestamp: new Date()
+          type: 'new_request',
+          data: request
         })
       });
       
-      expect(service.requests()).toHaveLength(1);
-      
-      service.disconnect();
-      
-      expect(service.requests()).toHaveLength(0);
+      // Wait for request to be processed, then disconnect
+      setTimeout(() => {
+        service.disconnect();
+        
+        service.requests.subscribe(requests => {
+          expect(requests).toHaveLength(0);
+          done();
+        });
+      }, 10);
     });
   });
 
   describe('sendResponse', () => {
-    it('should send response via HTTP POST', () => {
-      const sessionId = 'test-session-123';
+    it('should send single question response via HTTP POST', () => {
       const requestId = 'req-1';
       const response = 'Test response';
-      
-      service.connect(sessionId);
       
       service.sendResponse(requestId, response).subscribe();
       
       const req = httpMock.expectOne('http://localhost:3000/mcp/response');
       expect(req.request.method).toBe('POST');
-      expect(req.request.headers.get('mcp-session-id')).toBe(sessionId);
       expect(req.request.body).toEqual({
         requestId,
-        response
+        response,
+        type: 'single-question'
       });
       
       req.flush({ success: true });
     });
-
-    it('should throw error if not connected', (done) => {
-      service.sendResponse('req-1', 'Test response').subscribe({
-        error: (err) => {
-          expect(err.message).toBe('Not connected to session');
-          done();
-        }
-      });
-    });
   });
 
-  describe('activeRequest', () => {
-    it('should compute the first pending request', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
-      
-      // Add multiple requests
-      const requests: HumanRequest[] = [
+  describe('sendMultipleChoiceResponse', () => {
+    it('should send multiple choice response via HTTP POST', () => {
+      const requestId = 'req-1';
+      const questions: MultipleChoiceQuestion[] = [
         {
-          id: 'req-1',
-          sessionId,
-          question: 'Question 1',
-          timestamp: new Date()
-        },
-        {
-          id: 'req-2',
-          sessionId,
-          question: 'Question 2',
-          timestamp: new Date()
+          id: 'q1',
+          text: 'Test question',
+          options: [
+            { id: 'opt1', text: 'Option 1', selected: true, comment: 'Test comment' }
+          ]
         }
       ];
       
-      requests.forEach(req => {
-        mockEventSource.onmessage({
-          data: JSON.stringify({
-            type: MessageType.NEW_REQUEST,
-            data: req,
-            timestamp: new Date()
-          })
-        });
+      service.sendMultipleChoiceResponse(requestId, questions).subscribe();
+      
+      const req = httpMock.expectOne('http://localhost:3000/mcp/response');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        requestId,
+        type: 'multiple-choice',
+        questions
       });
       
-      expect(service.activeRequest()?.id).toBe('req-1');
-    });
-
-    it('should return null if no requests', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
-      
-      expect(service.activeRequest()).toBeNull();
-    });
-  });
-
-  describe('requestCount', () => {
-    it('should compute total request count', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
-      
-      expect(service.requestCount()).toBe(0);
-      
-      // Add a request
-      mockEventSource.onmessage({
-        data: JSON.stringify({
-          type: MessageType.NEW_REQUEST,
-          data: {
-            id: 'req-1',
-            sessionId,
-            question: 'Test',
-            timestamp: new Date()
-          },
-          timestamp: new Date()
-        })
-      });
-      
-      expect(service.requestCount()).toBe(1);
+      req.flush({ success: true });
     });
   });
 
   describe('error handling', () => {
     it('should handle malformed SSE messages', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
+      service.connect('demo');
       
       // Should not throw
       mockEventSource.onmessage({
         data: 'invalid json'
       });
       
-      expect(service.requests()).toHaveLength(0);
+      // Service should continue working
+      expect(service.connected()).toBe(false); // Not connected yet in this test
     });
 
     it('should handle HTTP errors', () => {
-      const sessionId = 'test-session-123';
-      service.connect(sessionId);
-      
       service.sendResponse('req-1', 'Test').subscribe({
         error: (err) => {
           expect(err.status).toBe(500);

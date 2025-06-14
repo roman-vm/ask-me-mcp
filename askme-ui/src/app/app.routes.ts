@@ -2,12 +2,12 @@ import { Route } from '@angular/router';
 
 export const appRoutes: Route[] = [
   {
-    path: 'session/:sessionId',
-    loadComponent: () => import('./components/session/session.component').then(m => m.SessionComponent)
+    path: 'request-handler',
+    loadComponent: () => import('./components/request-handler/request-handler.component').then(m => m.RequestHandlerComponent)
   },
   {
     path: '',
-    redirectTo: '/session/demo',
+    redirectTo: '/request-handler',
     pathMatch: 'full'
   }
 ];

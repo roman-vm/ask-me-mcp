@@ -31,7 +31,7 @@
  */
 
 /**
- * Request from MCP client for human input
+ * Base request from MCP client for human input
  */
 export interface HumanRequest {
   /** Unique request identifier */
@@ -48,10 +48,61 @@ export interface HumanRequest {
   
   /** Timestamp when the request was created */
   timestamp: Date;
+  
+  /** Type of request for UI routing */
+  type?: 'single-question' | 'multiple-choice';
 }
 
 /**
- * Response from human via web UI
+ * Single choice option in a multiple choice question
+ */
+export interface MultipleChoiceOption {
+  /** Unique option identifier */
+  id: string;
+  
+  /** Display text for the option */
+  text: string;
+  
+  /** Whether this option is selected */
+  selected: boolean;
+  
+  /** Optional comment from the user */
+  comment?: string;
+  
+  /** Importance rating from 1-5 stars (only applies when selected=true) */
+  importance?: number;
+  
+  /** Whether user chose "Won't answer" for this option (makes question unanswered) */
+  wontAnswer?: boolean;
+}
+
+/**
+ * Multiple choice question structure
+ */
+export interface MultipleChoiceQuestion {
+  /** Unique question identifier */
+  id: string;
+  
+  /** Question text */
+  text: string;
+  
+  /** Available options for this question */
+  options: MultipleChoiceOption[];
+}
+
+/**
+ * Request for multiple choice input from MCP client
+ */
+export interface MultipleChoiceRequest extends Omit<HumanRequest, 'question'> {
+  /** Type identifier */
+  type: 'multiple-choice';
+  
+  /** Array of questions with multiple choice options */
+  questions: MultipleChoiceQuestion[];
+}
+
+/**
+ * Base response from human via web UI
  */
 export interface HumanResponse {
   /** The request ID this response is for */
@@ -65,6 +116,20 @@ export interface HumanResponse {
   
   /** Timestamp when the response was submitted */
   timestamp: Date;
+  
+  /** Type of response for processing */
+  type?: 'single-question' | 'multiple-choice';
+}
+
+/**
+ * Response for multiple choice requests
+ */
+export interface MultipleChoiceResponse extends Omit<HumanResponse, 'response'> {
+  /** Type identifier */
+  type: 'multiple-choice';
+  
+  /** Array of questions with user selections and comments */
+  questions: MultipleChoiceQuestion[];
 }
 
 /**
@@ -75,7 +140,7 @@ export interface QueuedRequest extends HumanRequest {
   status: 'pending' | 'active' | 'completed' | 'error';
   
   /** Optional response if completed */
-  response?: HumanResponse;
+  response?: HumanResponse | MultipleChoiceResponse;
   
   /** Error message if status is 'error' */
   error?: string;
@@ -165,5 +230,29 @@ export const isHumanResponse = (obj: unknown): obj is HumanResponse => {
     'sessionId' in obj &&
     'response' in obj &&
     'timestamp' in obj
+  );
+};
+
+export const isMultipleChoiceRequest = (obj: unknown): obj is MultipleChoiceRequest => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'multiple-choice' &&
+    'questions' in obj &&
+    Array.isArray((obj as any).questions)
+  );
+};
+
+export const isMultipleChoiceResponse = (obj: unknown): obj is MultipleChoiceResponse => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'multiple-choice' &&
+    'requestId' in obj &&
+    'sessionId' in obj &&
+    'questions' in obj &&
+    Array.isArray((obj as any).questions)
   );
 };

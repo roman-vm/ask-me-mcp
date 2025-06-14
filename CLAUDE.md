@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-AskMeMCP is a Human-in-the-Loop MCP (Model Context Protocol) Server implemented as an Nx monorepo. It bridges automation systems with human decision-making through a web interface, allowing MCP clients to request human input via the `ask-human` tool.
+AskMeMCP is a Human-in-the-Loop MCP (Model Context Protocol) Server implemented as an Nx monorepo. It bridges automation systems with human decision-making through a web interface, allowing MCP clients to request human input via the `ask-one-question` and `ask-multiple-choice` tools.
 
 ### Key Components:
 - **askme-ui**: Angular 20+ frontend with reactive UI for displaying and responding to MCP requests
@@ -156,7 +156,7 @@ npx nx affected:lint
 - Embedded HTTP server for browser UI communication
 
 ### Key Server Components
-- **Main Server** (`askme-server/src/main.ts`): stdio MCP server with ask-human tool
+- **Main Server** (`askme-server/src/main.ts`): stdio MCP server with ask-one-question and ask-multiple-choice tools
 - **SessionManager** (`askme-server/src/app/mcp/session-manager.ts`): Manages request queues and response handling
 - **Browser Bridge**: Minimal HTTP server on port 3000 for UI communication
 

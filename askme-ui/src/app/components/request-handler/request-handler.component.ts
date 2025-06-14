@@ -1,0 +1,280 @@
+import { Component, signal, computed, inject, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
+import { RequestDisplayComponent } from '../request-display/request-display.component';
+import { ResponseInputComponent } from '../response-input/response-input.component';
+import { MultipleChoiceResponseComponent } from '../multiple-choice-response/multiple-choice-response.component';
+import { McpClientService } from '../../services/mcp-client.service';
+import { NotificationService } from '../../services/notification.service';
+import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
+
+/**
+ * Simple request handler component
+ * 
+ * @remarks
+ * This component handles individual MCP requests as they come in.
+ * No session or queue management - just direct request/response handling.
+ */
+@Component({
+  selector: 'app-request-handler',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RequestDisplayComponent,
+    ResponseInputComponent,
+    MultipleChoiceResponseComponent
+  ],
+  template: `
+    <div class="request-handler">
+      <header class="handler-header">
+        <h1>Ask Me MCP</h1>
+        <div class="connection-status" [class.connected]="connected()">
+          <span class="status-indicator"></span>
+          {{ connected() ? 'Connected' : 'Disconnected' }}
+        </div>
+      </header>
+
+      <main class="handler-content">
+        @if (currentRequest(); as request) {
+          <div class="current-request">
+            <app-request-display [request]="request"></app-request-display>
+            
+            @if (isMultipleChoiceRequest(request)) {
+              <app-multiple-choice-response 
+                [requestId]="request.id"
+                [questionsInput]="getMultipleChoiceQuestions(request)"
+                (responseSubmitted)="onMultipleChoiceResponseSubmitted($event)">
+              </app-multiple-choice-response>
+            } @else {
+              <app-response-input 
+                [requestId]="request.id"
+                (responseSubmitted)="onResponseSubmitted($event)">
+              </app-response-input>
+            }
+          </div>
+        } @else {
+          <div class="no-request">
+            <div class="waiting-message">
+              <h2>Waiting for requests...</h2>
+              <p>MCP clients can send questions using the ask-one-question or ask-multiple-choice tools.</p>
+              <div class="connection-info">
+                @if (connected()) {
+                  <span class="status-text connected">✓ Connected to server</span>
+                } @else {
+                  <span class="status-text disconnected">✗ Disconnected from server</span>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </main>
+    </div>
+  `,
+  styles: [`
+    .request-handler {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary, #f5f5f5);
+    }
+
+    .handler-header {
+      background: var(--bg-secondary, #fff);
+      border-bottom: 1px solid var(--border-color, #e0e0e0);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .handler-header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: var(--text-primary, #333);
+    }
+
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-secondary, #666);
+      font-weight: 500;
+    }
+
+    .status-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--status-disconnected, #dc3545);
+    }
+
+    .connection-status.connected .status-indicator {
+      background: var(--status-connected, #28a745);
+    }
+
+    .handler-content {
+      flex: 1;
+      padding: 2rem;
+      max-width: 1000px;
+      margin: 0 auto;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .current-request {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    .no-request {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+    }
+
+    .waiting-message {
+      text-align: center;
+      max-width: 500px;
+      padding: 3rem;
+      background: var(--bg-secondary, #fff);
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .waiting-message h2 {
+      margin: 0 0 1rem 0;
+      color: var(--text-primary, #333);
+      font-size: 1.5rem;
+    }
+
+    .waiting-message p {
+      margin: 0 0 2rem 0;
+      color: var(--text-secondary, #666);
+      line-height: 1.6;
+    }
+
+    .connection-info {
+      padding: 1rem;
+      border-radius: 8px;
+      background: #f8f9fa;
+    }
+
+    .status-text {
+      font-weight: 500;
+    }
+
+    .status-text.connected {
+      color: #28a745;
+    }
+
+    .status-text.disconnected {
+      color: #dc3545;
+    }
+
+    @media (max-width: 768px) {
+      .handler-header {
+        padding: 1rem;
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center;
+      }
+      
+      .handler-content {
+        padding: 1rem;
+      }
+      
+      .waiting-message {
+        padding: 2rem 1rem;
+      }
+    }
+  `]
+})
+export class RequestHandlerComponent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private mcpClient = inject(McpClientService);
+  private notifications = inject(NotificationService);
+
+  // Simple current request signal
+  currentRequest = signal<QueuedRequest | null>(null);
+  connected = this.mcpClient.connected;
+
+  ngOnInit() {
+    // Request notification permission
+    if (this.notifications.isSupported() && 
+        this.notifications.permission() === 'default') {
+      this.notifications.requestPermission();
+    }
+
+    // Connect to the server
+    this.mcpClient.connect('demo'); // Simple fixed session ID
+    
+    // Listen for new requests
+    this.mcpClient.requests.subscribe(requests => {
+      // Just take the first active request if any
+      const activeRequest = requests.find(r => r.status === 'pending' || r.status === 'active');
+      this.currentRequest.set(activeRequest || null);
+      
+      // Show notification for new requests
+      if (activeRequest && this.notifications.permission() === 'granted') {
+        const message = activeRequest.type === 'multiple-choice' 
+          ? 'New multiple choice question' 
+          : activeRequest.question;
+        this.notifications.showNotification('New MCP Request', { body: message });
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    this.mcpClient.disconnect();
+  }
+
+  onResponseSubmitted(response: { requestId: string; response: string }) {
+    this.mcpClient.sendResponse(response.requestId, response.response)
+      .subscribe({
+        next: () => {
+          console.log('Response sent successfully');
+          // Clear the current request
+          this.currentRequest.set(null);
+        },
+        error: (err) => {
+          console.error('Failed to send response:', err);
+        }
+      });
+  }
+
+  onMultipleChoiceResponseSubmitted(response: { 
+    requestId: string; 
+    type: 'multiple-choice'; 
+    questions: MultipleChoiceQuestion[] 
+  }) {
+    this.mcpClient.sendMultipleChoiceResponse(response.requestId, response.questions)
+      .subscribe({
+        next: () => {
+          console.log('Multiple choice response sent successfully');
+          // Clear the current request
+          this.currentRequest.set(null);
+        },
+        error: (err) => {
+          console.error('Failed to send multiple choice response:', err);
+        }
+      });
+  }
+
+  isMultipleChoiceRequest(request: QueuedRequest): boolean {
+    return (request.type === 'multiple-choice') || 
+           (!!request.context && typeof request.context === 'object' && 
+            'type' in request.context && request.context['type'] === 'multiple-choice');
+  }
+
+  getMultipleChoiceQuestions(request: QueuedRequest): MultipleChoiceQuestion[] {
+    if (!this.isMultipleChoiceRequest(request)) return [];
+    
+    if (request.context && typeof request.context === 'object' && 'questions' in request.context) {
+      return request.context['questions'] as MultipleChoiceQuestion[];
+    }
+    return [];
+  }
+}

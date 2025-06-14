@@ -1,6 +1,6 @@
 # AskMeMCP - Human-in-the-Loop MCP Server
 
-AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to request human input through a web interface. It implements the `ask-human` tool, allowing MCP clients like Claude Code to pause execution and wait for human responses.
+AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to request human input through a web interface. It implements the `ask-one-question` tool, allowing MCP clients like Claude Code to pause execution and wait for human responses.
 
 ## Features
 
@@ -49,13 +49,31 @@ Add to your Claude Code configuration:
 
 ## Usage
 
-Once configured, you can use the `ask-human` tool in Claude Code:
+Once configured, you can use the available tools in Claude Code:
 
+### ask-one-question Tool
 ```
-Please use the ask-human tool to ask me what my favorite color is
+Please use the ask-one-question tool to ask me what my favorite color is
 ```
 
-The request will appear in the web UI where you can provide a response.
+### ask-multiple-choice Tool
+```
+Please use the ask-multiple-choice tool with these questions:
+{
+  "questions": [
+    {
+      "text": "Which deployment environments should we target?",
+      "options": ["Development", "Staging", "Production"]
+    },
+    {
+      "text": "Which features should be included in this release?",
+      "options": ["User Authentication", "Dashboard Updates", "API Improvements", "Mobile Support"]
+    }
+  ]
+}
+```
+
+All requests will appear in the web UI where you can provide responses. For multiple choice questions, you can select multiple options and add comments to each choice.
 
 ## Architecture
 

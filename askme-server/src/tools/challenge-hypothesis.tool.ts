@@ -1,0 +1,198 @@
+/**
+ * Challenge Hypothesis Tool
+ * 
+ * This tool allows MCP clients to present hypotheses for human evaluation
+ * using a 7-step agreement scale with emoji icons.
+ */
+
+import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/askme-shared';
+
+/**
+ * Tool definition for challenge-hypothesis
+ */
+export const CHALLENGE_HYPOTHESIS_TOOL = {
+  name: 'challenge-hypothesis',
+  description: 'Present hypotheses for human evaluation using a 7-step agreement scale with optional comments',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      title: {
+        type: 'string',
+        description: 'Title or context for the hypothesis challenge',
+      },
+      description: {
+        type: 'string',
+        description: 'Optional description or instructions for the challenge',
+      },
+      hypotheses: {
+        type: 'array',
+        description: 'Array of hypothesis statements to evaluate',
+        items: {
+          type: 'string',
+        },
+        minItems: 1,
+      },
+    },
+    required: ['title', 'hypotheses'],
+  },
+} as const;
+
+/**
+ * Input arguments for challenge-hypothesis tool
+ */
+export interface ChallengeHypothesisArgs {
+  title: string;
+  description?: string;
+  hypotheses: string[];
+}
+
+/**
+ * Get emoji icon for agreement level
+ */
+function getAgreementEmoji(level: AgreementLevel): string {
+  switch (level) {
+    case AgreementLevel.FULLY_DISAGREE: return '😤'; // Fully Disagree
+    case AgreementLevel.DISAGREE: return '😞'; // Disagree
+    case AgreementLevel.SLIGHTLY_DISAGREE: return '😕'; // Slightly Disagree
+    case AgreementLevel.UNSURE: return '😐'; // Unsure
+    case AgreementLevel.SLIGHTLY_AGREE: return '🙂'; // Slightly Agree
+    case AgreementLevel.AGREE: return '😊'; // Agree
+    case AgreementLevel.FULLY_AGREE: return '😍'; // Fully Agree
+    default: return '❓';
+  }
+}
+
+/**
+ * Get text description for agreement level
+ */
+function getAgreementText(level: AgreementLevel): string {
+  switch (level) {
+    case AgreementLevel.FULLY_DISAGREE: return 'Fully Disagree';
+    case AgreementLevel.DISAGREE: return 'Disagree';
+    case AgreementLevel.SLIGHTLY_DISAGREE: return 'Slightly Disagree';
+    case AgreementLevel.UNSURE: return 'Unsure';
+    case AgreementLevel.SLIGHTLY_AGREE: return 'Slightly Agree';
+    case AgreementLevel.AGREE: return 'Agree';
+    case AgreementLevel.FULLY_AGREE: return 'Fully Agree';
+    default: return 'Unknown';
+  }
+}
+
+/**
+ * Handler function for challenge-hypothesis tool
+ */
+export async function handleChallengeHypothesis(
+  args: ChallengeHypothesisArgs,
+  requestStorage: Map<string, any>,
+  notifyBrowser: (message: any) => void
+): Promise<any> {
+  const { title, description, hypotheses } = args;
+
+  const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  
+  // Transform input format to internal format
+  const hypothesisChallenge: HypothesisChallenge = {
+    id: `challenge-${Date.now()}`,
+    title,
+    description,
+    hypotheses: hypotheses.map((hypothesisText, index) => ({
+      id: `hypothesis-${index}`,
+      text: hypothesisText,
+      agreementLevel: undefined,
+      comment: undefined,
+      wontAnswer: false,
+    })),
+  };
+
+  console.error(`[challenge-hypothesis] New request: ${requestId}`);
+  console.error(`[challenge-hypothesis] Challenge: "${title}"`);
+  if (description) {
+    console.error(`[challenge-hypothesis] Description: ${description}`);
+  }
+  console.error(`[challenge-hypothesis] Hypotheses: ${hypotheses.length}`);
+  hypotheses.forEach((h, i) => {
+    console.error(`[challenge-hypothesis] H${i + 1}: ${h}`);
+  });
+  console.error(`[challenge-hypothesis] Please respond at http://localhost:4200`);
+
+  // Create a promise that will be resolved when the human responds
+  return new Promise((resolve, reject) => {
+    requestStorage.set(requestId, { 
+      requestId, 
+      resolve: (response) => {
+        // Format the response for the MCP client
+        let responseText = `Hypothesis Challenge Response: "${title}"\n\n`;
+        
+        if (response.type === 'hypothesis-challenge' && response.challenge) {
+          const challenge = response.challenge as HypothesisChallenge;
+          
+          if (challenge.whyNotAnswering) {
+            responseText += `Status: Challenge declined\n`;
+            responseText += `Reason: ${challenge.whyNotAnswering}\n\n`;
+          } else {
+            if (challenge.description) {
+              responseText += `Description: ${challenge.description}\n\n`;
+            }
+            
+            responseText += 'Hypothesis Evaluations:\n\n';
+            
+            challenge.hypotheses.forEach((hypothesis, index) => {
+              responseText += `${index + 1}. "${hypothesis.text}"\n`;
+              
+              if (hypothesis.wontAnswer) {
+                responseText += `   Response: Won't evaluate this hypothesis\n`;
+              } else if (hypothesis.agreementLevel !== undefined) {
+                const emoji = getAgreementEmoji(hypothesis.agreementLevel);
+                const text = getAgreementText(hypothesis.agreementLevel);
+                responseText += `   Agreement: ${emoji} ${text} (${hypothesis.agreementLevel > 0 ? '+' : ''}${hypothesis.agreementLevel})\n`;
+                
+                if (hypothesis.comment) {
+                  responseText += `   Comment: ${hypothesis.comment}\n`;
+                }
+              } else {
+                responseText += `   Response: Not evaluated\n`;
+              }
+              responseText += '\n';
+            });
+          }
+        } else {
+          responseText += 'No response provided';
+        }
+        
+        resolve({
+          content: [
+            {
+              type: 'text',
+              text: responseText,
+            },
+          ],
+        });
+      },
+      reject 
+    });
+    
+    // Send the request to the browser via server-sent events
+    notifyBrowser({
+      type: 'new_request',
+      data: {
+        id: requestId,
+        question: `Hypothesis Challenge: ${title}`,
+        context: { 
+          type: 'hypothesis-challenge',
+          challenge: hypothesisChallenge 
+        },
+        timestamp: new Date(),
+        type: 'hypothesis-challenge',
+      },
+    });
+
+    // Set a timeout to prevent indefinite waiting
+    setTimeout(() => {
+      if (requestStorage.has(requestId)) {
+        requestStorage.delete(requestId);
+        reject(new Error('Request timeout'));
+      }
+    }, 300000); // 5 minutes timeout
+  });
+}

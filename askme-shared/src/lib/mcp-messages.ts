@@ -50,7 +50,7 @@ export interface HumanRequest {
   timestamp: Date;
   
   /** Type of request for UI routing */
-  type?: 'single-question' | 'multiple-choice';
+  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge';
 }
 
 /**
@@ -94,6 +94,59 @@ export interface MultipleChoiceQuestion {
 }
 
 /**
+ * Agreement levels for hypothesis challenges (-3 to +3)
+ */
+export enum AgreementLevel {
+  FULLY_DISAGREE = -3,
+  DISAGREE = -2,
+  SLIGHTLY_DISAGREE = -1,
+  UNSURE = 0,
+  SLIGHTLY_AGREE = 1,
+  AGREE = 2,
+  FULLY_AGREE = 3
+}
+
+/**
+ * Single hypothesis in a challenge
+ */
+export interface Hypothesis {
+  /** Unique hypothesis identifier */
+  id: string;
+  
+  /** Hypothesis statement */
+  text: string;
+  
+  /** User's agreement level (-3 to +3) */
+  agreementLevel?: AgreementLevel;
+  
+  /** Optional comment from the user */
+  comment?: string;
+  
+  /** Whether user chose "Won't answer" for this hypothesis */
+  wontAnswer?: boolean;
+}
+
+/**
+ * Hypothesis challenge structure
+ */
+export interface HypothesisChallenge {
+  /** Unique challenge identifier */
+  id: string;
+  
+  /** Challenge title or context */
+  title: string;
+  
+  /** Optional description or instructions */
+  description?: string;
+  
+  /** List of hypotheses to evaluate */
+  hypotheses: Hypothesis[];
+  
+  /** Reason for not answering (only when user selects "Won't answer" for entire challenge) */
+  whyNotAnswering?: string;
+}
+
+/**
  * Request for multiple choice input from MCP client
  */
 export interface MultipleChoiceRequest extends Omit<HumanRequest, 'question'> {
@@ -102,6 +155,17 @@ export interface MultipleChoiceRequest extends Omit<HumanRequest, 'question'> {
   
   /** Array of questions with multiple choice options */
   questions: MultipleChoiceQuestion[];
+}
+
+/**
+ * Request for hypothesis challenge input from MCP client
+ */
+export interface HypothesisChallengeRequest extends Omit<HumanRequest, 'question'> {
+  /** Type identifier */
+  type: 'hypothesis-challenge';
+  
+  /** Hypothesis challenge to evaluate */
+  challenge: HypothesisChallenge;
 }
 
 /**
@@ -121,7 +185,7 @@ export interface HumanResponse {
   timestamp: Date;
   
   /** Type of response for processing */
-  type?: 'single-question' | 'multiple-choice';
+  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge';
 }
 
 /**
@@ -136,6 +200,17 @@ export interface MultipleChoiceResponse extends Omit<HumanResponse, 'response'> 
 }
 
 /**
+ * Response for hypothesis challenge requests
+ */
+export interface HypothesisChallengeResponse extends Omit<HumanResponse, 'response'> {
+  /** Type identifier */
+  type: 'hypothesis-challenge';
+  
+  /** Hypothesis challenge with user evaluations */
+  challenge: HypothesisChallenge;
+}
+
+/**
  * Request in the queue with additional metadata
  */
 export interface QueuedRequest extends HumanRequest {
@@ -143,7 +218,7 @@ export interface QueuedRequest extends HumanRequest {
   status: 'pending' | 'active' | 'completed' | 'error';
   
   /** Optional response if completed */
-  response?: HumanResponse | MultipleChoiceResponse;
+  response?: HumanResponse | MultipleChoiceResponse | HypothesisChallengeResponse;
   
   /** Error message if status is 'error' */
   error?: string;
@@ -257,5 +332,29 @@ export const isMultipleChoiceResponse = (obj: unknown): obj is MultipleChoiceRes
     'sessionId' in obj &&
     'questions' in obj &&
     Array.isArray((obj as any).questions)
+  );
+};
+
+export const isHypothesisChallengeRequest = (obj: unknown): obj is HypothesisChallengeRequest => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'hypothesis-challenge' &&
+    'challenge' in obj &&
+    typeof (obj as any).challenge === 'object'
+  );
+};
+
+export const isHypothesisChallengeResponse = (obj: unknown): obj is HypothesisChallengeResponse => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'hypothesis-challenge' &&
+    'requestId' in obj &&
+    'sessionId' in obj &&
+    'challenge' in obj &&
+    typeof (obj as any).challenge === 'object'
   );
 };

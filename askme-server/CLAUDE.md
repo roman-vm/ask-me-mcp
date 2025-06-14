@@ -88,4 +88,20 @@ ask-multiple-choice {
 }
 ```
 
-The requests will appear in the web UI at http://localhost:4200 and block until a human responds. For multiple choice questions, users can select multiple options and add comments to each choice.
+#### challenge-hypothesis Tool
+```
+challenge-hypothesis {
+  "title": "Market Analysis Hypotheses",
+  "description": "Please evaluate these market predictions for Q4",
+  "hypotheses": [
+    "Our product will gain 15% market share by end of Q4",
+    "Competitor X will launch a similar product within 3 months",
+    "Customer satisfaction will improve by 25% with new features"
+  ]
+}
+```
+
+The requests will appear in the web UI at http://localhost:4200 and block until a human responds. 
+
+- **Multiple choice questions**: Users can select multiple options and add comments to each choice
+- **Hypothesis challenges**: Users evaluate each hypothesis on a 7-step agreement scale (😤 Fully Disagree to 😍 Fully Agree) with optional comments

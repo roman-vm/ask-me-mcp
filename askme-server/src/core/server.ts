@@ -18,8 +18,10 @@ import {
   ALL_TOOLS,
   handleAskOneQuestion,
   handleAskMultipleChoice,
+  handleChallengeHypothesis,
   type AskOneQuestionArgs,
-  type AskMultipleChoiceArgs
+  type AskMultipleChoiceArgs,
+  type ChallengeHypothesisArgs
 } from '../tools/index.js';
 import { RequestManager } from './request-manager.js';
 import { notifyBrowser } from './browser-bridge.js';
@@ -79,6 +81,13 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
       case 'ask-multiple-choice':
         return await handleAskMultipleChoice(
           args as unknown as AskMultipleChoiceArgs,
+          requestManager.getStorage(),
+          notifyBrowser
+        );
+        
+      case 'challenge-hypothesis':
+        return await handleChallengeHypothesis(
+          args as unknown as ChallengeHypothesisArgs,
           requestManager.getStorage(),
           notifyBrowser
         );

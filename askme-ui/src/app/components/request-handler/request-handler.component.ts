@@ -4,9 +4,10 @@ import { ActivatedRoute } from '@angular/router';
 import { RequestDisplayComponent } from '../request-display/request-display.component';
 import { ResponseInputComponent } from '../response-input/response-input.component';
 import { MultipleChoiceResponseComponent } from '../multiple-choice-response/multiple-choice-response.component';
+import { HypothesisResponseComponent } from '../hypothesis-response/hypothesis-response.component';
 import { McpClientService } from '../../services/mcp-client.service';
 import { NotificationService } from '../../services/notification.service';
-import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
+import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask-me-mcp/askme-shared';
 
 /**
  * Simple request handler component
@@ -22,7 +23,8 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
     CommonModule,
     RequestDisplayComponent,
     ResponseInputComponent,
-    MultipleChoiceResponseComponent
+    MultipleChoiceResponseComponent,
+    HypothesisResponseComponent
   ],
   template: `
     <div class="request-handler">
@@ -45,6 +47,12 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
                 [questionsInput]="getMultipleChoiceQuestions(request)"
                 (responseSubmitted)="onMultipleChoiceResponseSubmitted($event)">
               </app-multiple-choice-response>
+            } @else if (isHypothesisChallengeRequest(request)) {
+              <app-hypothesis-response 
+                [requestId]="request.id"
+                [challengeInput]="getHypothesisChallenge(request)"
+                (responseSubmitted)="onHypothesisChallengeResponseSubmitted($event)">
+              </app-hypothesis-response>
             } @else {
               <app-response-input 
                 [requestId]="request.id"
@@ -56,7 +64,7 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
           <div class="no-request">
             <div class="waiting-message">
               <h2>Waiting for requests...</h2>
-              <p>MCP clients can send questions using the ask-one-question or ask-multiple-choice tools.</p>
+              <p>MCP clients can send questions using the ask-one-question, ask-multiple-choice, or challenge-hypothesis tools.</p>
               <div class="connection-info">
                 @if (connected()) {
                   <span class="status-text connected">✓ Connected to server</span>
@@ -223,9 +231,12 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       
       // Show notification for new requests
       if (activeRequest && this.notifications.permission() === 'granted') {
-        const message = activeRequest.type === 'multiple-choice' 
-          ? 'New multiple choice question' 
-          : activeRequest.question;
+        let message = activeRequest.question;
+        if (activeRequest.type === 'multiple-choice') {
+          message = 'New multiple choice question';
+        } else if (activeRequest.type === 'hypothesis-challenge') {
+          message = 'New hypothesis challenge';
+        }
         this.notifications.showNotification('New MCP Request', { body: message });
       }
     });
@@ -280,5 +291,40 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       return request.context['questions'] as MultipleChoiceQuestion[];
     }
     return [];
+  }
+
+  onHypothesisChallengeResponseSubmitted(response: { 
+    requestId: string; 
+    type: 'hypothesis-challenge'; 
+    challenge: HypothesisChallenge 
+  }) {
+    this.mcpClient.sendHypothesisChallengeResponse(response.requestId, response.challenge)
+      .subscribe({
+        next: () => {
+          console.log('Hypothesis challenge response sent successfully');
+          // Clear the current request
+          this.currentRequest.set(null);
+        },
+        error: (err) => {
+          console.error('Failed to send hypothesis challenge response:', err);
+        }
+      });
+  }
+
+  isHypothesisChallengeRequest(request: QueuedRequest): boolean {
+    return (request.type === 'hypothesis-challenge') || 
+           (!!request.context && typeof request.context === 'object' && 
+            'type' in request.context && request.context['type'] === 'hypothesis-challenge');
+  }
+
+  getHypothesisChallenge(request: QueuedRequest): HypothesisChallenge {
+    if (!this.isHypothesisChallengeRequest(request)) {
+      return { id: '', title: '', hypotheses: [] };
+    }
+    
+    if (request.context && typeof request.context === 'object' && 'challenge' in request.context) {
+      return request.context['challenge'] as HypothesisChallenge;
+    }
+    return { id: '', title: '', hypotheses: [] };
   }
 }

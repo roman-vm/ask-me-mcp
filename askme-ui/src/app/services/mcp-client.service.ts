@@ -86,6 +86,25 @@ export class McpClientService {
   }
 
   /**
+   * Send a hypothesis challenge response
+   */
+  sendHypothesisChallengeResponse(requestId: string, challenge: any): Observable<any> {
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+    });
+
+    const payload = {
+      requestId,
+      type: 'hypothesis-challenge',
+      challenge
+    };
+
+    console.log('McpClient: Sending hypothesis challenge response:', payload);
+
+    return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });
+  }
+
+  /**
    * Set up the EventSource connection
    */
   private setupEventSource(): void {

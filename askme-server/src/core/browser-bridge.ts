@@ -130,6 +130,12 @@ function handleResponseSubmission(
             type: 'multiple-choice',
             questions: data.questions
           });
+        } else if (data.type === 'hypothesis-challenge') {
+          // Handle hypothesis challenge response
+          pendingRequest.resolve({
+            type: 'hypothesis-challenge',
+            challenge: data.challenge
+          });
         } else {
           // Handle single question response
           pendingRequest.resolve({

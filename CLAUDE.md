@@ -32,7 +32,7 @@ Or if you prefer to use node directly:
   "mcpServers": {
     "ask-me": {
       "command": "node",
-      "args": ["/full/path/to/AskMeMCP/dist/askme-server/askme-server/src/main.js"]
+      "args": ["/full/path/to/AskMeMCP/dist/askme-server/main.js"]
     }
   }
 }

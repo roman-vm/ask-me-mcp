@@ -13,7 +13,7 @@
         "platform": "node",
         "outputPath": "dist/askme-server",
         "format": ["cjs"],
-        "bundle": false,
+        "bundle": true,
         "main": "askme-server/src/main.ts",
         "tsConfig": "askme-server/tsconfig.app.json",
         "assets": ["askme-server/src/assets"],

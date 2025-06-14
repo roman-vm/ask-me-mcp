@@ -1,0 +1,38 @@
+{
+  "workbench.colorCustomizations": {
+    "activityBar.activeBackground": "#4e5b45",
+    "activityBar.background": "#4e5b45",
+    "activityBar.foreground": "#e7e7e7",
+    "activityBar.inactiveForeground": "#e7e7e799",
+    "activityBarBadge.background": "#101d30",
+    "activityBarBadge.foreground": "#e7e7e7",
+    "commandCenter.border": "#e7e7e799",
+    "sash.hoverBorder": "#4e5b45",
+    "statusBar.background": "#353e2f",
+    "statusBar.foreground": "#e7e7e7",
+    "statusBarItem.hoverBackground": "#4e5b45",
+    "statusBarItem.remoteBackground": "#353e2f",
+    "statusBarItem.remoteForeground": "#e7e7e7",
+    "titleBar.activeBackground": "#353e2f",
+    "titleBar.activeForeground": "#e7e7e7",
+    "titleBar.inactiveBackground": "#353e2f99",
+    "titleBar.inactiveForeground": "#e7e7e799"
+  },
+  "terminal.integrated.tabs.title": "${separator}${sequence}",
+  "peacock.color": "#353e2f",
+  "typescript.tsdk": "./node_modules/typescript/lib",
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "makefile.configureOnOpen": false,
+  "github.copilot.chat.codeGeneration.instructions": [
+    { "file": "/Users/tl/hack/PromptorPrompts/hack/hack-variablenames.md" },
+    { "file": "/Users/tl/hack/PromptorPrompts/hack/hack-ts.md" },
+  ],
+  "github.copilot.chat.commitMessageGeneration.instructions": [
+    {
+      "text": "Follow the Conventional Commits format strictly for commit messages. Use the structure below:\n\n```\n<type>[optional scope]: <gitmoji> <description>\n\n[optional body]\n```\n\nGuidelines:\n\n1. **Type and Scope**: Choose an appropriate type (e.g., `feat`, `fix`) and optional scope to describe the affected module or feature.\n\n2. **Gitmoji**: Include a relevant `gitmoji` that best represents the nature of the change.\n\n3. **Description**: Write a concise, informative description in the header; use backticks if referencing code or specific terms.\n\n4. **Body**: For additional details, use a well-structured body section:\n   - Use bullet points (`*`) for clarity.\n   - Clearly describe the motivation, context, or technical details behind the change, if applicable.\n\nCommit messages should be clear, informative, and professional, aiding readability and project tracking."
+    }
+  ],
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+  "nxConsole.generateAiAgentRules": true
+
+}

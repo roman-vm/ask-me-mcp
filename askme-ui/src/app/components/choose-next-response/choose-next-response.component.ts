@@ -66,6 +66,7 @@ import { ChooseNextChallenge, ChooseNextOption } from '@ask-me-mcp/askme-shared'
           <div 
             class="option-card" 
             [class.disabled]="isSubmitting()"
+            [class.selected]="selectedOption()?.id === option.id"
             (click)="selectOption(option)"
             [attr.tabindex]="isSubmitting() ? -1 : 0"
             (keydown.enter)="selectOption(option)"
@@ -259,6 +260,23 @@ import { ChooseNextChallenge, ChooseNextOption } from '@ask-me-mcp/askme-shared'
     .option-card.disabled {
       opacity: 0.6;
       cursor: not-allowed;
+    }
+
+    .option-card.selected {
+      border-color: #28a745;
+      background: linear-gradient(135deg, rgba(40, 167, 69, 0.15) 0%, rgba(40, 167, 69, 0.05) 100%);
+      box-shadow: 0 8px 16px rgba(40, 167, 69, 0.3);
+    }
+
+    .option-card.selected .click-indicator {
+      background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .option-card.selected .click-text::before {
+      content: "✓ ";
+      font-weight: bold;
     }
 
     .click-indicator {
@@ -456,9 +474,11 @@ export class ChooseNextResponseComponent {
   // Reactive state
   private _additionalMessage = signal<string>('');
   private _isSubmitting = signal<boolean>(false);
+  private _selectedOption = signal<ChooseNextOption | null>(null);
 
   // Computed signals
   isSubmitting = this._isSubmitting.asReadonly();
+  selectedOption = this._selectedOption.asReadonly();
 
   challenge = computed(() => this.challengeInput || {
     id: '',
@@ -485,17 +505,20 @@ export class ChooseNextResponseComponent {
   selectOption(option: ChooseNextOption): void {
     if (this.isSubmitting()) return;
     
-    console.log('ChooseNext: Immediately submitting selection:', option);
-    this._isSubmitting.set(true);
-
-    const response = {
-      requestId: this.requestId,
-      type: 'choose-next' as const,
-      action: 'selected' as const,
-      selectedOption: option
-    };
-
-    this.responseSubmitted.emit(response);
+    console.log('ChooseNext: Option selected:', option);
+    this._selectedOption.set(option);
+    
+    // Give a moment to show selection state before submitting
+    setTimeout(() => {
+      this._isSubmitting.set(true);
+      const response = {
+        requestId: this.requestId,
+        type: 'choose-next' as const,
+        action: 'selected' as const,
+        selectedOption: option
+      };
+      this.responseSubmitted.emit(response);
+    }, 500); // 500ms delay to show selection
   }
 
 

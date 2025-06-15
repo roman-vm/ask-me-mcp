@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -23,14 +23,15 @@ import { FormsModule } from '@angular/forms';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="response-input">
+    <div class="response-input" role="region" aria-label="Response Input Form">
       <!-- Bail-out buttons at the top as big buttons -->
-      <div class="top-bail-out-buttons">
+      <div class="top-bail-out-buttons" role="group" aria-label="Alternative Tool Options">
         <button 
           type="button" 
           class="big-bail-out-btn"
           (click)="bailOutToTool('ask-multiple-choice')"
           [disabled]="isSubmitting"
+          aria-label="Switch to multiple choice format instead of open question"
           title="Redirect to structured multiple choice instead">
           📝 Use Multiple Choice Instead
         </button>
@@ -39,73 +40,102 @@ import { FormsModule } from '@angular/forms';
           class="big-bail-out-btn"
           (click)="bailOutToTool('challenge-hypothesis')"
           [disabled]="isSubmitting"
+          aria-label="Switch to hypothesis challenge format instead of open question"
           title="Redirect to validate assumptions instead">
           🔍 Use Hypothesis Challenge Instead
         </button>
       </div>
       
-      <div class="quick-responses">
+      <div class="quick-responses" role="group" aria-label="Quick Response Options">
         <button 
           type="button" 
           class="quick-btn approve"
           (click)="submitQuickResponse('approve')"
-          [disabled]="isSubmitting">
-          <span class="icon">✓</span>
+          [disabled]="isSubmitting"
+          aria-label="Approve this request">
+          <span class="icon" aria-hidden="true">✓</span>
           Approve
         </button>
         <button 
           type="button" 
           class="quick-btn reject"
           (click)="submitQuickResponse('reject')"
-          [disabled]="isSubmitting">
-          <span class="icon">✗</span>
+          [disabled]="isSubmitting"
+          aria-label="Reject this request">
+          <span class="icon" aria-hidden="true">✗</span>
           Reject
         </button>
         <button 
           type="button" 
           class="quick-btn more-info"
           (click)="submitQuickResponse('more-info')"
-          [disabled]="isSubmitting">
-          <span class="icon">?</span>
+          [disabled]="isSubmitting"
+          aria-label="Request more information">
+          <span class="icon" aria-hidden="true">?</span>
           Need More Info
         </button>
       </div>
 
-      <div class="custom-response">
-        <form (ngSubmit)="submitCustomResponse()">
+      <div class="custom-response" role="group" aria-label="Custom Response Form">
+        <form (ngSubmit)="submitCustomResponse()" role="form">
+          <label for="response-textarea" class="sr-only">Custom response text</label>
           <textarea
+            #responseTextarea
+            id="response-textarea"
             [(ngModel)]="customResponse"
             name="response"
             placeholder="Enter your response..."
             rows="3"
             [disabled]="isSubmitting"
-            (keydown)="onKeyDown($event)">
+            (keydown)="onKeyDown($event)"
+            aria-label="Enter your custom response"
+            aria-describedby="char-count-text"
+            [attr.aria-invalid]="customResponse.length > 1000">
           </textarea>
-          <div class="form-actions">
+          <div class="form-actions" role="group" aria-label="Form Actions">
             <div class="main-actions">
-              <span class="char-count" [class.warning]="customResponse.length > 900">
-                {{ customResponse.length }} / 1000
+              <span 
+                id="char-count-text"
+                class="char-count" 
+                [class.warning]="customResponse.length > 900"
+                role="status"
+                aria-live="polite">
+                {{ customResponse.length }} / 1000 characters
               </span>
+              <button 
+                type="button"
+                class="btn-secondary clear-btn"
+                (click)="clearForm()"
+                [disabled]="!customResponse.trim() || isSubmitting"
+                aria-label="Clear the response field"
+                title="Clear the response field">
+                Clear
+              </button>
               <button 
                 type="button"
                 class="btn-icon btn-done"
                 (click)="submitResponseWithStatus('done')"
                 [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                aria-label="Submit response and indicate completion"
                 title="Submit and I am done with Answering">
-                ✅
+                <span aria-hidden="true">✅</span>
+                <span class="sr-only">Done</span>
               </button>
               <button 
                 type="button"
                 class="btn-icon btn-drill-deeper"
                 (click)="submitResponseWithStatus('drill-deeper')"
                 [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                aria-label="Submit response and request more questions"
                 title="Submit, drill deeper with more single questions">
-                🔍
+                <span aria-hidden="true">🔍</span>
+                <span class="sr-only">Drill Deeper</span>
               </button>
               <button 
                 type="submit" 
                 class="submit-btn"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000">
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                aria-label="Submit custom response">
                 {{ isSubmitting ? 'Sending...' : 'Send Response' }}
               </button>
             </div>
@@ -120,6 +150,18 @@ import { FormsModule } from '@angular/forms';
       border: 1px solid var(--border-color, #e0e0e0);
       border-radius: 8px;
       padding: 1.5rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .top-bail-out-buttons {
@@ -338,6 +380,27 @@ import { FormsModule } from '@angular/forms';
       cursor: not-allowed;
     }
 
+    .btn-secondary {
+      padding: 0.5rem 1rem;
+      border: 1px solid #6c757d;
+      border-radius: 4px;
+      background: transparent;
+      color: #6c757d;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 0.875rem;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     @media (max-width: 480px) {
       .quick-responses {
         flex-direction: column;
@@ -362,8 +425,11 @@ import { FormsModule } from '@angular/forms';
 })
 export class ResponseInputComponent {
   @Input({ required: true }) requestId!: string;
+  @Input() hasError = false;
   @Output() responseSubmitted = new EventEmitter<{ requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' }>();
   @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
+
+  @ViewChild('responseTextarea') textareaRef!: ElementRef<HTMLTextAreaElement>;
 
   customResponse = '';
   isSubmitting = false;
@@ -396,6 +462,25 @@ export class ResponseInputComponent {
       event.preventDefault();
       this.submitCustomResponse();
     }
+    
+    // Handle Escape key to clear form
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.clearForm();
+    }
+  }
+
+  /**
+   * Focus the textarea for accessibility
+   */
+  focusTextarea(): void {
+    if (this.textareaRef) {
+      this.textareaRef.nativeElement.focus();
+    }
+  }
+
+  clearForm(): void {
+    this.customResponse = '';
   }
 
   bailOutToTool(toolName: 'ask-multiple-choice' | 'challenge-hypothesis') {
@@ -428,9 +513,12 @@ export class ResponseInputComponent {
     
     this.responseSubmitted.emit(responseData);
 
-    // Reset form after a delay (parent component handles the actual submission)
+    // Reset form after a delay only if no error occurred
+    // Parent component should clear hasError on successful submission
     setTimeout(() => {
-      this.customResponse = '';
+      if (!this.hasError) {
+        this.customResponse = '';
+      }
       this.isSubmitting = false;
     }, 1000);
   }

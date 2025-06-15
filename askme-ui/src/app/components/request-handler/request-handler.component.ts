@@ -29,19 +29,31 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge, ChooseNextC
     ChooseNextResponseComponent
   ],
   template: `
-    <div class="request-handler">
-      <header class="handler-header">
+    <div class="request-handler" role="main" aria-label="MCP Request Handler">
+      <header class="handler-header" role="banner">
         <div class="header-title">
-          <img src="me.png" alt="Ask Me MCP" class="app-icon">
+          <img src="me.png" alt="Ask Me MCP Logo" class="app-icon">
           <h1>Ask Me MCP</h1>
         </div>
-        <div class="connection-status" [class.connected]="connected()">
-          <span class="status-indicator"></span>
+        <div class="connection-status" 
+             [class.connected]="connected()"
+             role="status"
+             [attr.aria-label]="connected() ? 'Connected to server' : 'Disconnected from server'">
+          <span class="status-indicator" aria-hidden="true"></span>
           {{ connected() ? 'Connected' : 'Disconnected' }}
         </div>
       </header>
 
       <main class="handler-content">
+        <!-- Error message display -->
+        @if (recentError(); as error) {
+          <div class="error-message" role="alert" aria-live="assertive">
+            <h2>❌ Submission Error</h2>
+            <p>{{ error.message }}</p>
+            <p class="error-time">Occurred at {{ error.timestamp | date:'short' }}</p>
+          </div>
+        }
+        
         @if (currentRequest(); as request) {
           <div class="current-request">
             <app-request-display [request]="request"></app-request-display>
@@ -70,6 +82,7 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge, ChooseNextC
             } @else {
               <app-response-input 
                 [requestId]="request.id"
+                [hasError]="!!recentError()"
                 (responseSubmitted)="onResponseSubmitted($event)"
                 (toolRedirect)="onToolRedirect($event)">
               </app-response-input>
@@ -174,6 +187,8 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge, ChooseNextC
       margin: 0 auto;
       width: 100%;
       box-sizing: border-box;
+      background: rgba(255, 255, 255, 0.02);
+      backdrop-filter: blur(1px);
     }
 
     .current-request {
@@ -285,6 +300,33 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge, ChooseNextC
       font-style: italic;
     }
 
+    .error-message {
+      background: rgba(255, 235, 238, 0.95);
+      border: 2px solid #dc3545;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    .error-message h2 {
+      margin: 0 0 1rem 0;
+      color: #c62828;
+      font-size: 1.25rem;
+    }
+
+    .error-message p {
+      margin: 0.5rem 0;
+      color: #b71c1c;
+    }
+
+    .error-time {
+      font-size: 0.9rem;
+      opacity: 0.8;
+      font-style: italic;
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(-10px); }
       to { opacity: 1; transform: translateY(0); }
@@ -322,6 +364,9 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   
   // Track recent cancellation for user feedback
   recentCancellation = signal<{ message: string; timestamp: Date } | null>(null);
+  
+  // Track submission errors for user feedback
+  recentError = signal<{ message: string; timestamp: Date } | null>(null);
 
   ngOnInit() {
     // Request notification permission
@@ -374,11 +419,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           console.log('Response sent successfully');
+          // Clear any previous error
+          this.recentError.set(null);
           // Clear the current request
           this.currentRequest.set(null);
         },
         error: (err) => {
           console.error('Failed to send response:', err);
+          this.showErrorMessage('Failed to send response. Please try again.');
         }
       });
   }
@@ -392,11 +440,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           console.log('Multiple choice response sent successfully');
+          // Clear any previous error
+          this.recentError.set(null);
           // Clear the current request
           this.currentRequest.set(null);
         },
         error: (err) => {
           console.error('Failed to send multiple choice response:', err);
+          this.showErrorMessage('Failed to send multiple choice response. Please try again.');
         }
       });
   }
@@ -426,11 +477,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           console.log('Hypothesis challenge response sent successfully');
+          // Clear any previous error
+          this.recentError.set(null);
           // Clear the current request
           this.currentRequest.set(null);
         },
         error: (err) => {
           console.error('Failed to send hypothesis challenge response:', err);
+          this.showErrorMessage('Failed to send hypothesis challenge response. Please try again.');
         }
       });
   }
@@ -446,11 +500,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           console.log('Choose-next response sent successfully');
+          // Clear any previous error
+          this.recentError.set(null);
           // Clear the current request
           this.currentRequest.set(null);
         },
         error: (err) => {
           console.error('Failed to send choose-next response:', err);
+          this.showErrorMessage('Failed to send choose-next response. Please try again.');
         }
       });
   }
@@ -463,11 +520,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           console.log('Tool redirect response sent successfully');
+          // Clear any previous error
+          this.recentError.set(null);
           // Clear the current request
           this.currentRequest.set(null);
         },
         error: (err) => {
           console.error('Failed to send tool redirect response:', err);
+          this.showErrorMessage('Failed to send tool redirect response. Please try again.');
         }
       });
   }
@@ -527,6 +587,18 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
     // Clear cancellation message after 10 seconds
     setTimeout(() => {
       this.recentCancellation.set(null);
+    }, 10000);
+  }
+
+  private showErrorMessage(message: string): void {
+    this.recentError.set({
+      message,
+      timestamp: new Date()
+    });
+    
+    // Clear error message after 10 seconds
+    setTimeout(() => {
+      this.recentError.set(null);
     }, 10000);
   }
 }

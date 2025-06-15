@@ -23,7 +23,13 @@
       "mcp__askme__ask-multiple-choice",
       "Bash(rg:*)",
       "WebFetch(domain:modelcontextprotocol.io)",
-      "Bash(npx nx e2e:*)"
+      "Bash(npx nx e2e:*)",
+      "Bash(find:*)",
+      "Bash(CI=true npx nx run askme-ui-e2e:e2e-headless --grep \"should load application successfully\" --reporter=line)",
+      "Bash(npx nx run:*)",
+      "Bash(sed:*)",
+      "Bash(npx playwright test:*)",
+      "Bash(cp:*)"
     ],
     "deny": []
   }

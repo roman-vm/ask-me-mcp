@@ -105,12 +105,18 @@ npx nx test askme-shared
 npx nx run-many --target=test --all
 
 # E2E tests
-npx nx e2e askme-ui-e2e    # Playwright tests
-npx nx e2e askme-server-e2e # Jest integration tests
+npx nx e2e askme-ui-e2e           # Playwright UI tests (development)
+npx nx run askme-ui-e2e:e2e-headless  # Playwright UI tests (CI-friendly)
+npx nx run askme-ui-e2e:e2e-ci         # Playwright UI tests (full CI simulation)
+npx nx e2e askme-server-e2e            # Jest MCP server integration tests
 
 # Run a single test file
 npx nx test askme-ui --testFile=app.spec.ts
 npx nx test askme-server --testFile=app.spec.ts
+
+# Run specific E2E test patterns
+npx nx e2e askme-ui-e2e --grep "Single Question Flow"
+npx nx e2e askme-ui-e2e --grep "Multiple Choice"
 ```
 
 ### Code Quality

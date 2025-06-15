@@ -140,6 +140,18 @@ export function startBrowserBridge(
     // Response endpoint
     else if (url.pathname === '/mcp/response' && req.method === 'POST') {
       handleResponseSubmission(req, res, requestStorage);
+    }
+    // Test endpoint for simulating MCP requests (E2E testing only)
+    else if (url.pathname === '/mcp/simulate-request' && req.method === 'POST') {
+      handleSimulateRequest(req, res);
+    }
+    // Test endpoint for simulating request timeout (E2E testing only)
+    else if (url.pathname === '/mcp/simulate-timeout' && req.method === 'POST') {
+      handleSimulateTimeout(req, res);
+    }
+    // Test endpoint for simulating request cancellation (E2E testing only)
+    else if (url.pathname === '/mcp/simulate-cancellation' && req.method === 'POST') {
+      handleSimulateCancellation(req, res);
     } else {
       res.writeHead(404);
       res.end('Not found');
@@ -187,6 +199,114 @@ function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse
 
   req.on('close', () => {
     clearInterval(heartbeat);
+  });
+}
+
+/**
+ * Handle simulated request for E2E testing
+ * This endpoint allows tests to inject requests directly into the browser UI
+ */
+function handleSimulateRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+  let body = '';
+  req.on('data', chunk => body += chunk);
+  req.on('end', () => {
+    try {
+      const requestData = JSON.parse(body);
+      console.error('[browser-bridge] Simulating request:', JSON.stringify(requestData, null, 2));
+      
+      // Transform the test request data to match the exact format that real tools send
+      // Include the question field required by QueuedRequest interface
+      let question = requestData.question || 'Test request';
+      
+      // For choose-next requests, use the challenge title as the question
+      if (requestData.type === 'choose-next' && requestData.context?.challenge?.title) {
+        question = requestData.context.challenge.title;
+      }
+      
+      const mcpMessage = {
+        id: requestData.id,
+        sessionId: 'demo',  // Match the sessionId used by real tools
+        question: question,  // Required by HumanRequest interface
+        type: requestData.type,
+        timestamp: new Date().toISOString(),  // Use ISO string format  
+        context: requestData.context
+      };
+      
+      // Send the simulated request to all browser connections
+      notifyBrowser({ 
+        type: 'new_request', 
+        data: mcpMessage 
+      });
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, message: 'Request simulated successfully' }));
+    } catch (error) {
+      console.error('[browser-bridge] Error simulating request:', error);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid request data' }));
+    }
+  });
+}
+
+/**
+ * Handle simulated timeout for E2E testing
+ * This endpoint allows tests to trigger timeout messages in the browser UI
+ */
+function handleSimulateTimeout(req: http.IncomingMessage, res: http.ServerResponse): void {
+  let body = '';
+  req.on('data', chunk => body += chunk);
+  req.on('end', () => {
+    try {
+      const timeoutData = JSON.parse(body);
+      console.error('[browser-bridge] Simulating timeout:', JSON.stringify(timeoutData, null, 2));
+      
+      // Send timeout message to all browser connections
+      notifyBrowser({ 
+        type: 'request_timeout', 
+        data: { 
+          requestId: timeoutData.requestId || 'test-timeout',
+          message: timeoutData.message || 'Test timeout message'
+        }
+      });
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, message: 'Timeout simulated successfully' }));
+    } catch (error) {
+      console.error('[browser-bridge] Error simulating timeout:', error);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid timeout data' }));
+    }
+  });
+}
+
+/**
+ * Handle simulated cancellation for E2E testing
+ * This endpoint allows tests to trigger cancellation messages in the browser UI
+ */
+function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerResponse): void {
+  let body = '';
+  req.on('data', chunk => body += chunk);
+  req.on('end', () => {
+    try {
+      const cancellationData = JSON.parse(body);
+      console.error('[browser-bridge] Simulating cancellation:', JSON.stringify(cancellationData, null, 2));
+      
+      // Send cancellation message to all browser connections
+      notifyBrowser({ 
+        type: 'request_cancelled', 
+        data: { 
+          requestId: cancellationData.requestId || 'test-cancelled',
+          message: cancellationData.message || 'Test cancellation message'
+        }
+      });
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, message: 'Cancellation simulated successfully' }));
+    } catch (error) {
+      console.error('[browser-bridge] Error simulating cancellation:', error);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid cancellation data' }));
+    }
   });
 }
 

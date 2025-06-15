@@ -24,14 +24,15 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="multiple-choice-response">
+    <div class="multiple-choice-response" role="region" aria-label="Multiple Choice Response Form">
       <!-- Bail-out buttons at the top as big buttons -->
-      <div class="top-bail-out-buttons">
+      <div class="top-bail-out-buttons" role="group" aria-label="Alternative Tool Options">
         <button 
           type="button" 
           class="big-bail-out-btn"
           (click)="bailOutToTool('ask-one-question')"
           [disabled]="isSubmitting()"
+          aria-label="Switch to open-ended question format instead of multiple choice"
           title="Redirect to open-ended question instead">
           🤔 Use Open Question Instead
         </button>
@@ -40,15 +41,28 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
           class="big-bail-out-btn"
           (click)="bailOutToTool('challenge-hypothesis')"
           [disabled]="isSubmitting()"
+          aria-label="Switch to hypothesis challenge format instead of multiple choice"
           title="Redirect to validate assumptions instead">
           🔍 Use Hypothesis Challenge Instead
         </button>
       </div>
       
-      <div class="questions-container">
-        @for (question of questions(); track question.id) {
-          <div class="question-card" [class.grayed-out]="hasWontAnswer(question.id)">
-            <h3 class="question-text">{{ question.text }}</h3>
+      <div class="questions-container" role="group" aria-label="Multiple Choice Questions">
+        @for (question of questions(); track question.id; let questionIndex = $index) {
+          <div class="question-card" 
+               [class.grayed-out]="hasWontAnswer(question.id)"
+               role="group"
+               [attr.aria-labelledby]="'question-' + questionIndex + '-text'"
+               [attr.aria-describedby]="'question-' + questionIndex + '-status'">
+            <h3 id="question-{{questionIndex}}-text" class="question-text">{{ question.text }}</h3>
+            
+            <div id="question-{{questionIndex}}-status" class="sr-only">
+              @if (hasWontAnswer(question.id)) {
+                Question marked as won't answer
+              } @else {
+                Question has {{ getSelectedOptionsForQuestion(question.id).length }} options selected
+              }
+            </div>
             
             <!-- Won't Answer Option -->
             <div class="wont-answer-section">
@@ -58,27 +72,36 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
                   [checked]="hasWontAnswer(question.id)"
                   (change)="toggleWontAnswer(question.id)"
                   [disabled]="isSubmitting()"
-                  class="wont-answer-checkbox">
+                  class="wont-answer-checkbox"
+                  [attr.aria-describedby]="'question-' + questionIndex + '-wont-answer-desc'"
+                  tabindex="0">
                 <span class="wont-answer-text">Won't answer this question</span>
               </label>
+              <div id="question-{{questionIndex}}-wont-answer-desc" class="sr-only">
+                Check this option if you prefer not to answer this question
+              </div>
             </div>
             
             <!-- Why field (only show when won't answer is selected) -->
             @if (hasWontAnswer(question.id)) {
               <div class="why-section">
-                <label class="why-label">
+                <label class="why-label" [attr.for]="'why-input-' + questionIndex">
                   <span class="why-label-text">Why won't you answer this question?</span>
                   <textarea 
+                    [attr.id]="'why-input-' + questionIndex"
                     class="why-input"
                     [ngModel]="getQuestionWhy(question.id)"
                     (ngModelChange)="setQuestionWhy(question.id, $event)"
                     placeholder="Please explain why you prefer not to answer this question..."
                     [disabled]="isSubmitting()"
                     rows="4"
-                    maxlength="1000">
+                    maxlength="1000"
+                    [attr.aria-describedby]="'why-counter-' + questionIndex"
+                    aria-label="Explanation for not answering this question"
+                    tabindex="0">
                   </textarea>
-                  <div class="why-counter">
-                    {{ (getQuestionWhy(question.id) || '').length }}/1000
+                  <div [attr.id]="'why-counter-' + questionIndex" class="why-counter" role="status" aria-live="polite">
+                    {{ (getQuestionWhy(question.id) || '').length }}/1000 characters
                   </div>
                 </label>
               </div>
@@ -86,18 +109,31 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
             
             <!-- Options grid (only show when not won't answer) -->
             @if (!hasWontAnswer(question.id)) {
-              <div class="options-grid">
-                @for (option of question.options; track option.id) {
-                  <div class="option-item" [class.selected]="option.selected">
+              <div class="options-grid" role="group" [attr.aria-labelledby]="'question-' + questionIndex + '-text'">
+                @for (option of question.options; track option.id; let optionIndex = $index) {
+                  <div class="option-item" 
+                       [class.selected]="option.selected"
+                       role="group"
+                       [attr.aria-labelledby]="'option-' + questionIndex + '-' + optionIndex + '-text'">
                     <div class="option-header">
-                      <label class="option-label">
+                      <label class="option-label" [attr.for]="'option-' + questionIndex + '-' + optionIndex + '-checkbox'">
                         <input 
+                          [attr.id]="'option-' + questionIndex + '-' + optionIndex + '-checkbox'"
                           type="checkbox" 
                           [checked]="option.selected"
                           (change)="toggleOption(question.id, option.id)"
-                          [disabled]="isSubmitting()">
-                        <span class="option-text">{{ option.text }}</span>
+                          [disabled]="isSubmitting()"
+                          [attr.aria-describedby]="'option-' + questionIndex + '-' + optionIndex + '-desc'"
+                          tabindex="0">
+                        <span id="option-{{questionIndex}}-{{optionIndex}}-text" class="option-text">{{ option.text }}</span>
                       </label>
+                      <div id="option-{{questionIndex}}-{{optionIndex}}-desc" class="sr-only">
+                        @if (option.selected) {
+                          Option selected with priority {{ getPriorityText(option.priority ?? 0) }}
+                        } @else {
+                          Option not selected
+                        }
+                      </div>
                     </div>
                     
                     <!-- Priority Arrows (only show when option is selected) -->
@@ -211,6 +247,18 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
       margin: 0 auto;
       width: 100%;
       box-sizing: border-box;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .top-bail-out-buttons {
@@ -690,8 +738,12 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
 export class MultipleChoiceResponseComponent {
   @Input({ required: true }) requestId!: string;
   @Input({ required: true }) set questionsInput(value: MultipleChoiceQuestion[]) {
-    // Deep clone to avoid mutating input
-    this.questions.set(JSON.parse(JSON.stringify(value)));
+    // Deep clone to avoid mutating input - use structuredClone if available, fallback to JSON
+    if (typeof structuredClone !== 'undefined') {
+      this.questions.set(structuredClone(value));
+    } else {
+      this.questions.set(JSON.parse(JSON.stringify(value)));
+    }
   }
   
   @Output() responseSubmitted = new EventEmitter<{
@@ -747,6 +799,14 @@ export class MultipleChoiceResponseComponent {
         whyNotAnswering: undefined
       }))
     );
+  }
+
+  /**
+   * Get selected options for a specific question (accessibility helper)
+   */
+  getSelectedOptionsForQuestion(questionId: string): MultipleChoiceOption[] {
+    const question = this.questions().find(q => q.id === questionId);
+    return question ? question.options.filter(opt => opt.selected) : [];
   }
 
   bailOutToTool(toolName: 'ask-one-question' | 'challenge-hypothesis') {

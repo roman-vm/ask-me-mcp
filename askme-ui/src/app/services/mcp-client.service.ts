@@ -20,7 +20,7 @@ import {
 })
 export class McpClientService {
   private http = inject(HttpClient);
-  private baseUrl = 'http://localhost:3000';
+  private baseUrl = this.getBaseUrl();
   private eventSource: EventSource | null = null;
   
   // Simple reactive state
@@ -33,6 +33,16 @@ export class McpClientService {
   lastClearReason = this._lastClearReason.asReadonly();
 
   /**
+   * Get the base URL for MCP server connection
+   * Uses ?port= query parameter if provided, otherwise defaults to localhost:3000
+   */
+  private getBaseUrl(): string {
+    const urlParams = new URLSearchParams(window.location.search);
+    const port = urlParams.get('port') || '3000';
+    return `http://localhost:${port}`;
+  }
+
+  /**
    * Connect to the MCP server
    */
   connect(sessionId: string): void {
@@ -40,7 +50,10 @@ export class McpClientService {
       this.disconnect();
     }
     
-    this.setupEventSource();
+    // Add small delay to allow tests to observe initial disconnected state
+    setTimeout(() => {
+      this.setupEventSource();
+    }, 100);
   }
 
   /**

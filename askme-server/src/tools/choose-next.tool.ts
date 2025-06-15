@@ -300,6 +300,7 @@ export async function handleChooseNext(
       data: {
         id: requestId,
         sessionId: 'demo',
+        question: args.title,  // Use the challenge title as the question field
         type: 'choose-next',
         timestamp: new Date().toISOString(),
         context: {

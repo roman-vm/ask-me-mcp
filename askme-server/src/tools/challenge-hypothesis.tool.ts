@@ -6,6 +6,7 @@
  */
 
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { ensureUIAvailable } from '../core/browser-bridge.js';
 import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/askme-shared';
 
 /**
@@ -93,6 +94,20 @@ export async function handleChallengeHypothesis(
   // Check if request was already cancelled
   if (extra?.signal?.aborted) {
     throw new McpError(ErrorCode.InvalidRequest, 'Request was cancelled');
+  }
+
+  // Ensure UI is available for user interaction
+  const uiMessage = await ensureUIAvailable();
+  if (uiMessage) {
+    // No UI available and couldn't open browser, return instructions to user
+    return {
+      content: [
+        {
+          type: 'text',
+          text: uiMessage,
+        },
+      ],
+    };
   }
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -190,6 +205,18 @@ export async function handleChallengeHypothesis(
           }
         } else {
           responseText += 'No response provided';
+        }
+
+        // Add completion status and instructions for client
+        if (response.completionStatus) {
+          responseText += '\n--- COMPLETION STATUS ---\n';
+          if (response.completionStatus === 'done') {
+            responseText += '✅ User indicated they are DONE with answering questions on this topic.\n';
+            responseText += 'INSTRUCTION: Do not ask additional questions. Proceed with implementation based on the answers provided.\n\n';
+          } else if (response.completionStatus === 'drill-deeper') {
+            responseText += '🔍 User wants to DRILL DEEPER with more questions on this topic.\n';
+            responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the challenge-hypothesis tool to get more specific hypothesis evaluations on this topic.\n\n';
+          }
         }
         
         resolve({

@@ -39,20 +39,22 @@ describe('MCP Server Core', () => {
 
   describe('Tools Integration', () => {
     it('should have all expected tools available', () => {
-      expect(ALL_TOOLS).toHaveLength(3);
+      expect(ALL_TOOLS).toHaveLength(4);
       expect(ALL_TOOLS.map(t => t.name)).toContain('ask-one-question');
       expect(ALL_TOOLS.map(t => t.name)).toContain('ask-multiple-choice');
       expect(ALL_TOOLS.map(t => t.name)).toContain('challenge-hypothesis');
+      expect(ALL_TOOLS.map(t => t.name)).toContain('choose-next');
     });
   });
 
   describe('Prompts Integration', () => {
     it('should have all expected prompts available', () => {
-      expect(ALL_PROMPTS).toHaveLength(4);
+      expect(ALL_PROMPTS).toHaveLength(5);
       expect(ALL_PROMPTS.map(p => p.name)).toContain('human-decision');
       expect(ALL_PROMPTS.map(p => p.name)).toContain('expert-consultation');
       expect(ALL_PROMPTS.map(p => p.name)).toContain('creative-brainstorm');
       expect(ALL_PROMPTS.map(p => p.name)).toContain('suggest-follow-up-questions');
+      expect(ALL_PROMPTS.map(p => p.name)).toContain('refine-document');
     });
 
     it('should have valid prompt structures', () => {

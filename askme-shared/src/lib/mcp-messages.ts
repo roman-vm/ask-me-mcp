@@ -50,7 +50,7 @@ export interface HumanRequest {
   timestamp: Date;
   
   /** Type of request for UI routing */
-  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge';
+  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge' | 'choose-next';
 }
 
 /**
@@ -147,6 +147,40 @@ export interface HypothesisChallenge {
 }
 
 /**
+ * Single option in a choose-next decision
+ */
+export interface ChooseNextOption {
+  /** Unique option identifier */
+  id: string;
+  
+  /** Option title/name */
+  title: string;
+  
+  /** Detailed description of what this option means */
+  description: string;
+  
+  /** Optional emoji or icon to display */
+  icon?: string;
+}
+
+/**
+ * Choose-next decision structure for workflow decision points
+ */
+export interface ChooseNextChallenge {
+  /** Unique challenge identifier */
+  id: string;
+  
+  /** Decision title or context */
+  title: string;
+  
+  /** Detailed description in markdown explaining why this decision is needed */
+  description: string;
+  
+  /** List of options to choose from */
+  options: ChooseNextOption[];
+}
+
+/**
  * Request for multiple choice input from MCP client
  */
 export interface MultipleChoiceRequest extends Omit<HumanRequest, 'question'> {
@@ -169,6 +203,17 @@ export interface HypothesisChallengeRequest extends Omit<HumanRequest, 'question
 }
 
 /**
+ * Request for choose-next decision input from MCP client
+ */
+export interface ChooseNextRequest extends Omit<HumanRequest, 'question'> {
+  /** Type identifier */
+  type: 'choose-next';
+  
+  /** Choose-next decision to present */
+  challenge: ChooseNextChallenge;
+}
+
+/**
  * Base response from human via web UI
  */
 export interface HumanResponse {
@@ -185,7 +230,7 @@ export interface HumanResponse {
   timestamp: Date;
   
   /** Type of response for processing */
-  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge';
+  type?: 'single-question' | 'multiple-choice' | 'hypothesis-challenge' | 'choose-next';
 }
 
 /**
@@ -214,6 +259,23 @@ export interface HypothesisChallengeResponse extends Omit<HumanResponse, 'respon
 }
 
 /**
+ * Response for choose-next decision requests
+ */
+export interface ChooseNextResponse extends Omit<HumanResponse, 'response'> {
+  /** Type identifier */
+  type: 'choose-next';
+  
+  /** User's action type */
+  action: 'selected' | 'abort' | 'new-ideas';
+  
+  /** Selected option (only when action is 'selected') */
+  selectedOption?: ChooseNextOption;
+  
+  /** Additional message from user (optional) */
+  message?: string;
+}
+
+/**
  * Request in the queue with additional metadata
  */
 export interface QueuedRequest extends HumanRequest {
@@ -221,7 +283,7 @@ export interface QueuedRequest extends HumanRequest {
   status: 'pending' | 'active' | 'completed' | 'error';
   
   /** Optional response if completed */
-  response?: HumanResponse | MultipleChoiceResponse | HypothesisChallengeResponse;
+  response?: HumanResponse | MultipleChoiceResponse | HypothesisChallengeResponse | ChooseNextResponse;
   
   /** Error message if status is 'error' */
   error?: string;
@@ -359,5 +421,31 @@ export const isHypothesisChallengeResponse = (obj: unknown): obj is HypothesisCh
     'sessionId' in obj &&
     'challenge' in obj &&
     typeof (obj as any).challenge === 'object'
+  );
+};
+
+export const isChooseNextRequest = (obj: unknown): obj is ChooseNextRequest => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'choose-next' &&
+    'challenge' in obj &&
+    typeof (obj as any).challenge === 'object' &&
+    'options' in (obj as any).challenge &&
+    Array.isArray((obj as any).challenge.options)
+  );
+};
+
+export const isChooseNextResponse = (obj: unknown): obj is ChooseNextResponse => {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'type' in obj &&
+    (obj as any).type === 'choose-next' &&
+    'requestId' in obj &&
+    'sessionId' in obj &&
+    'action' in obj &&
+    ['selected', 'abort', 'new-ideas'].includes((obj as any).action)
   );
 };

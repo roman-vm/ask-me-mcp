@@ -6,6 +6,7 @@
  */
 
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { ensureUIAvailable } from '../core/browser-bridge.js';
 
 /**
  * Tool definition for ask-one-question
@@ -60,6 +61,20 @@ export async function handleAskOneQuestion(
   // Check if request was already cancelled
   if (extra?.signal?.aborted) {
     throw new McpError(ErrorCode.InvalidRequest, 'Request was cancelled');
+  }
+
+  // Ensure UI is available for user interaction
+  const uiMessage = await ensureUIAvailable();
+  if (uiMessage) {
+    // No UI available and couldn't open browser, return instructions to user
+    return {
+      content: [
+        {
+          type: 'text',
+          text: uiMessage,
+        },
+      ],
+    };
   }
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;

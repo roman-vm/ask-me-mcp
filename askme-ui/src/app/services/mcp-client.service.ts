@@ -58,16 +58,22 @@ export class McpClientService {
   /**
    * Send a simple text response
    */
-  sendResponse(requestId: string, response: string): Observable<any> {
+  sendResponse(requestId: string, response: string, completionStatus?: 'done' | 'drill-deeper'): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
     });
 
-    return this.http.post(`${this.baseUrl}/mcp/response`, {
+    const payload: any = {
       requestId,
       response,
       type: 'single-question'
-    }, { headers });
+    };
+
+    if (completionStatus) {
+      payload.completionStatus = completionStatus;
+    }
+
+    return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });
   }
 
   /**
@@ -92,18 +98,48 @@ export class McpClientService {
   /**
    * Send a hypothesis challenge response
    */
-  sendHypothesisChallengeResponse(requestId: string, challenge: any): Observable<any> {
+  sendHypothesisChallengeResponse(requestId: string, challenge: any, completionStatus?: 'done' | 'drill-deeper'): Observable<any> {
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+    });
+
+    const payload: any = {
+      requestId,
+      type: 'hypothesis-challenge',
+      challenge
+    };
+
+    if (completionStatus) {
+      payload.completionStatus = completionStatus;
+    }
+
+    console.log('McpClient: Sending hypothesis challenge response:', payload);
+
+    return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });
+  }
+
+  /**
+   * Send a choose-next response
+   */
+  sendChooseNextResponse(requestId: string, response: {
+    type: 'choose-next';
+    action: 'selected' | 'abort' | 'new-ideas';
+    selectedOption?: any;
+    message?: string;
+  }): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
     });
 
     const payload = {
       requestId,
-      type: 'hypothesis-challenge',
-      challenge
+      type: 'choose-next',
+      action: response.action,
+      selectedOption: response.selectedOption,
+      message: response.message
     };
 
-    console.log('McpClient: Sending hypothesis challenge response:', payload);
+    console.log('McpClient: Sending choose-next response:', payload);
 
     return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });
   }

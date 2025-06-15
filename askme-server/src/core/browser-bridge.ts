@@ -6,11 +6,96 @@
  */
 
 import * as http from 'http';
+import { exec } from 'child_process';
+import * as os from 'os';
 
 /**
  * Set of active Server-Sent Events connections
  */
 const sseConnections = new Set<http.ServerResponse>();
+
+/**
+ * Check if any UI connections are active
+ */
+export function hasActiveUIConnections(): boolean {
+  return sseConnections.size > 0;
+}
+
+/**
+ * Attempt to open the browser with the UI URL
+ */
+function openBrowser(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const platform = os.platform();
+    let command: string;
+    
+    switch (platform) {
+      case 'darwin': // macOS
+        command = `open "${url}"`;
+        break;
+      case 'win32': // Windows
+        command = `start "" "${url}"`;
+        break;
+      case 'linux': // Linux
+        command = `xdg-open "${url}"`;
+        break;
+      default:
+        reject(new Error(`Unsupported platform: ${platform}`));
+        return;
+    }
+    
+    console.error(`[browser-bridge] Attempting to open browser with: ${command}`);
+    
+    exec(command, (error) => {
+      if (error) {
+        console.error(`[browser-bridge] Failed to open browser: ${error.message}`);
+        reject(error);
+      } else {
+        console.error(`[browser-bridge] Successfully opened browser`);
+        resolve();
+      }
+    });
+  });
+}
+
+/**
+ * Ensure UI is available for user interaction
+ * Attempts to open browser if no UI connections are active
+ */
+export async function ensureUIAvailable(): Promise<string | null> {
+  if (hasActiveUIConnections()) {
+    return null; // UI is already available
+  }
+  
+  const uiUrl = 'http://localhost:4200';
+  
+  try {
+    console.error(`[browser-bridge] No UI connections detected, opening browser...`);
+    await openBrowser(uiUrl);
+    
+    // Give the browser a moment to start and connect
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    
+    if (hasActiveUIConnections()) {
+      return null; // Successfully opened and connected
+    } else {
+      // Browser opened but UI hasn't connected yet, provide manual instructions
+      return `🌐 I've attempted to open your browser to ${uiUrl} but the UI hasn't connected yet. Please:\n\n` +
+             `1. Make sure the UI is running: npx nx serve askme-ui\n` +
+             `2. Open your browser to: ${uiUrl}\n` +
+             `3. Try your request again once the UI is loaded\n\n` +
+             `The UI is required to handle your request with human input.`;
+    }
+  } catch (error) {
+    // Failed to open browser, provide manual instructions
+    return `❌ I couldn't automatically open your browser. Please manually:\n\n` +
+           `1. Make sure the UI is running: npx nx serve askme-ui\n` +
+           `2. Open your browser to: ${uiUrl}\n` +
+           `3. Try your request again once the UI is loaded\n\n` +
+           `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
+           `The UI is required to handle your request with human input.`;
+  }
+}
 
 /**
  * Notify all browser connections of new messages
@@ -128,21 +213,45 @@ function handleResponseSubmission(
           // Handle multiple choice response
           pendingRequest.resolve({
             type: 'multiple-choice',
-            questions: data.questions
+            questions: data.questions,
+            completionStatus: data.completionStatus
           });
         } else if (data.type === 'hypothesis-challenge') {
           // Handle hypothesis challenge response
           pendingRequest.resolve({
             type: 'hypothesis-challenge',
-            challenge: data.challenge
+            challenge: data.challenge,
+            completionStatus: data.completionStatus
+          });
+        } else if (data.type === 'choose-next') {
+          // Handle choose-next response
+          pendingRequest.resolve({
+            type: 'choose-next',
+            action: data.action,
+            selectedOption: data.selectedOption,
+            message: data.message
           });
         } else {
           // Handle single question response
+          let responseText = data.response;
+          
+          // Add completion status instructions for single questions
+          if (data.completionStatus) {
+            responseText += '\n\n--- COMPLETION STATUS ---\n';
+            if (data.completionStatus === 'done') {
+              responseText += '✅ User indicated they are DONE with answering questions on this topic.\n';
+              responseText += 'INSTRUCTION: Do not ask additional questions. Proceed with implementation based on the answers provided.\n';
+            } else if (data.completionStatus === 'drill-deeper') {
+              responseText += '🔍 User wants to DRILL DEEPER with more questions on this topic.\n';
+              responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the ask-one-question tool to get more specific information on this topic.\n';
+            }
+          }
+          
           pendingRequest.resolve({
             content: [
               {
                 type: 'text',
-                text: data.response,
+                text: responseText,
               },
             ],
           });

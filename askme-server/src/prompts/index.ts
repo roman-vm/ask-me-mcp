@@ -28,6 +28,12 @@ import {
   type SuggestFollowUpArgs 
 } from './suggest-follow-up-questions.prompt.js';
 
+import { 
+  REFINE_DOCUMENT_PROMPT, 
+  generateRefineDocumentPrompt,
+  type RefineDocumentArgs 
+} from './refine-document.prompt.js';
+
 // Export individual prompts
 export { 
   HUMAN_DECISION_PROMPT, 
@@ -53,6 +59,12 @@ export {
   type SuggestFollowUpArgs 
 };
 
+export { 
+  REFINE_DOCUMENT_PROMPT, 
+  generateRefineDocumentPrompt,
+  type RefineDocumentArgs 
+};
+
 /**
  * Array of all available prompts for easy registration
  */
@@ -61,6 +73,7 @@ export const ALL_PROMPTS = [
   EXPERT_CONSULTATION_PROMPT,
   CREATIVE_BRAINSTORM_PROMPT,
   SUGGEST_FOLLOW_UP_PROMPT,
+  REFINE_DOCUMENT_PROMPT,
 ] as const;
 
 /**
@@ -71,6 +84,7 @@ export const PROMPT_GENERATORS = {
   'expert-consultation': generateExpertConsultationPrompt,
   'creative-brainstorm': generateCreativeBrainstormPrompt,
   'suggest-follow-up-questions': generateSuggestFollowUpPrompt,
+  'refine-document': generateRefineDocumentPrompt,
 } as const;
 
 /**

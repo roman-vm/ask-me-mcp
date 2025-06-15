@@ -31,26 +31,40 @@
    - Form component with quick response buttons
    - Custom response textarea with character limit (1000)
    - Ctrl/Cmd+Enter to submit
+   - **Completion Status Feature**: Icon buttons for client guidance positioned between "Clear" and "Submit"
+     - ✅ Done button - tells client to stop asking questions (tooltip: "Submit and I am done with Answering")
+     - 🔍 Drill Deeper button - encourages follow-up questions (tooltip: "Submit, drill deeper with more single questions")
 
 4. **MultipleChoiceResponseComponent** (`components/multiple-choice-response/multiple-choice-response.component.ts`)
    - Handles multiple choice questions with selectable options
    - Expandable comment fields for each option
    - Selection summary and bulk actions
-   - **Completion Status Feature**: Additional submit buttons for client guidance
-     - "Submit and I am done with Answering" (green) - tells client to stop asking questions
-     - "Submit, drill deeper by asking more" (purple) - encourages follow-up questions
+   - **Completion Status Feature**: Icon buttons for client guidance positioned between "Clear" and "Submit"
+     - ✅ Done button - tells client to stop asking questions (tooltip: "Submit and I am done with Answering")
+     - 🔍 Drill Deeper button - encourages follow-up questions (tooltip: "Submit, drill deeper with more multiple choice questions")
 
 5. **HypothesisResponseComponent** (`components/hypothesis-response/hypothesis-response.component.ts`)
    - Evaluates hypotheses using 7-step agreement scale with emoji icons
    - Individual hypothesis comments and "won't answer" options
    - Entire challenge "won't answer" option with explanation field
+   - **Completion Status Feature**: Icon buttons for client guidance positioned between "Clear" and "Submit"
+     - ✅ Done button - tells client to stop asking questions (tooltip: "Submit and I am done with Answering")
+     - 🔍 Drill Deeper button - encourages follow-up questions (tooltip: "Submit, drill deeper with more hypothesis challenges")
+
+6. **ChooseNextResponseComponent** (`components/choose-next-response/choose-next-response.component.ts`)
+   - **NEW**: Workflow decision-making interface for requirements, ideation, specification processes
+   - Displays options as animated, clickable cards in responsive grid layout
+   - Each option shows title, description, and optional icon/emoji
+   - Three response types: Select option, Abort (reject all), Request new ideas
+   - Markdown support for rich descriptions with blueprint-themed styling
+   - Consistent bail-out pattern for tool switching
 
 ### Service Layer
 - **McpClientService**: 
   - Manages SSE connection via EventSource API
   - Reactive state with signals for single request handling
   - Auto-reconnection with 5-second delay
-  - HTTP POST for sending responses (single question and multiple choice)
+  - HTTP POST for sending responses (single question, multiple choice, hypothesis challenge, and choose-next)
   
 - **NotificationService**:
   - Wrapper around browser Notification API
@@ -148,10 +162,13 @@ All response components follow a consistent bail-out button pattern for tool swi
 - Commands immediate action with "IMMEDIATELY reformulate" and "Do NOT continue"
 - Tailored to each tool type with specific reformulation instructions
 
-#### Completion Status Pattern (Multiple Choice Only)
-- Additional submit buttons next to regular Submit button
-- Color-coded: Green for "done", Purple for "drill deeper", Blue for normal
+#### Completion Status Pattern (All Tool Types)
+- Small circular icon buttons positioned between "Clear" and "Submit" buttons
+- ✅ Done button (green) - tells client to stop asking questions 
+- 🔍 Drill Deeper button (blue) - encourages tool-specific follow-up questions
+- CSS class `.btn-icon` with hover effects and proper spacing
 - Sends `completionStatus` field in response for server processing
+- Tool-specific tooltips explain the drill deeper behavior for each tool type
 
 ## Request Lifecycle & State Management
 

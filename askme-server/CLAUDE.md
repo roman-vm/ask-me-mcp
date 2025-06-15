@@ -42,9 +42,10 @@ askme-server/src/
 - **Transport**: Uses `StdioServerTransport` for stdin/stdout communication
 - **MCP SDK**: Implements the Model Context Protocol using `@modelcontextprotocol/sdk`
 - **Request Management**: `RequestManager` class with Map-based storage for pending requests
-- **Browser Bridge**: Embedded minimal HTTP server on port 3000 for UI communication
+- **Browser Bridge**: Embedded minimal HTTP server on port 3000 for UI communication with automatic browser opening
 - **Tool Registration**: Centralized tool registration with clean separation of concerns
 - **Prompt Support**: MCP prompts for template-based human guidance and question generation
+- **Automatic UI**: Cross-platform browser opening when no UI is connected, with fallback instructions
 
 #### Benefits of Modular Structure:
 - Each tool is in its own file for easier maintenance
@@ -61,7 +62,22 @@ The stdio server includes a minimal HTTP server for browser UI communication:
   - No session ID required (simplified single-request model)
   - Sends proper SSE formatted messages
   - Includes heartbeat every 30 seconds
+  - Used to detect UI connection status for automatic browser opening
 - **POST /mcp/response**: Receives human responses from the UI
+
+### Automatic Browser Opening Feature
+
+When the server receives a request from an MCP client and detects no UI is running:
+
+1. **UI Detection**: Checks `sseConnections.size` to determine if browser UI is connected
+2. **Cross-Platform Opening**: Uses platform-specific commands:
+   - **macOS**: `open "http://localhost:4200"`
+   - **Windows**: `start "" "http://localhost:4200"`
+   - **Linux**: `xdg-open "http://localhost:4200"`
+3. **Fallback Instructions**: If browser opening fails, returns detailed manual setup instructions
+4. **Integration**: All tools call `ensureUIAvailable()` before processing requests
+
+**Implementation Location**: `core/browser-bridge.ts` - `ensureUIAvailable()` function
 
 ### Request Management
 
@@ -110,6 +126,28 @@ challenge-hypothesis {
 }
 ```
 
+#### choose-next Tool
+```
+choose-next {
+  "title": "Choose Development Priority",
+  "description": "# Next Development Phase\n\nWe need to decide which feature to develop next.",
+  "options": [
+    {
+      "id": "auth",
+      "title": "User Authentication",
+      "description": "Implement secure user login and registration system",
+      "icon": "🔐"
+    },
+    {
+      "id": "dashboard", 
+      "title": "Analytics Dashboard",
+      "description": "Create comprehensive data visualization tools",
+      "icon": "📊"
+    }
+  ]
+}
+```
+
 The requests will appear in the web UI at http://localhost:4200 and block until a human responds. 
 
 - **Multiple choice questions**: Users can select multiple options and add comments to each choice
@@ -117,6 +155,10 @@ The requests will appear in the web UI at http://localhost:4200 and block until 
     - "Submit and I am done with Answering" → Server responds with instructions to stop asking questions
     - "Submit, drill deeper by asking more" → Server responds with instructions to ask follow-up questions
 - **Hypothesis challenges**: Users evaluate each hypothesis on a 7-step agreement scale (😤 Fully Disagree to 😍 Fully Agree) with optional comments
+- **Choose-next decisions**: Users see options in animated, clickable boxes and can:
+  - Select a preferred option with optional message
+  - Abort (reject all options) 
+  - Request new/alternative ideas
 
 ### Response Processing Features
 

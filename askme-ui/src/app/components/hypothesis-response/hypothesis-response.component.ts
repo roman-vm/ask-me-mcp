@@ -181,6 +181,24 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
             </button>
             
             <button 
+              type="button"
+              class="btn-icon btn-done"
+              (click)="submitResponseWithStatus('done')"
+              [disabled]="isSubmitting()"
+              title="Submit and I am done with Answering">
+              ✅
+            </button>
+            
+            <button 
+              type="button"
+              class="btn-icon btn-drill-deeper"
+              (click)="submitResponseWithStatus('drill-deeper')"
+              [disabled]="isSubmitting()"
+              title="Submit, drill deeper with more hypothesis challenges">
+              🔍
+            </button>
+            
+            <button 
               type="button" 
               class="btn-primary"
               (click)="submitResponse()"
@@ -565,6 +583,49 @@ import { HypothesisChallenge, Hypothesis, AgreementLevel } from '@ask-me-mcp/ask
       to { transform: rotate(360deg); }
     }
 
+    .btn-icon {
+      padding: 0.5rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      border: none;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      transform: scale(1.1);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-icon.btn-done {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-icon.btn-done:hover:not(:disabled) {
+      background: #218838;
+    }
+
+    .btn-icon.btn-drill-deeper {
+      background: #6f42c1;
+      color: white;
+    }
+
+    .btn-icon.btn-drill-deeper:hover:not(:disabled) {
+      background: #5a32a3;
+    }
+
+    .btn-icon:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     @media (max-width: 800px) {
       .agreement-scale {
         grid-template-columns: repeat(4, 1fr);
@@ -631,6 +692,7 @@ export class HypothesisResponseComponent {
     requestId: string;
     type: 'hypothesis-challenge';
     challenge: HypothesisChallenge;
+    completionStatus?: 'done' | 'drill-deeper';
   }>();
   @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
@@ -758,6 +820,32 @@ export class HypothesisResponseComponent {
         requestId: this.requestId,
         type: 'hypothesis-challenge',
         challenge: this.challenge()
+      });
+      
+      // Reset submitting state after a short delay
+      setTimeout(() => {
+        this.isSubmitting.set(false);
+      }, 2000);
+    } catch (error) {
+      console.error('HypothesisChallenge: Error submitting response:', error);
+      this.isSubmitting.set(false);
+    }
+  }
+
+  submitResponseWithStatus(completionStatus: 'done' | 'drill-deeper'): void {
+    if (this.isSubmitting()) return;
+
+    console.log('HypothesisChallenge: Submitting response with completion status:', completionStatus);
+    console.log('HypothesisChallenge: Challenge data:', this.challenge());
+
+    this.isSubmitting.set(true);
+
+    try {
+      this.responseSubmitted.emit({
+        requestId: this.requestId,
+        type: 'hypothesis-challenge',
+        challenge: this.challenge(),
+        completionStatus
       });
       
       // Reset submitting state after a short delay

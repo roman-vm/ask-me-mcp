@@ -7,6 +7,7 @@
 
 import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { ensureUIAvailable } from '../core/browser-bridge.js';
 
 /**
  * Tool definition for ask-multiple-choice
@@ -67,6 +68,20 @@ export async function handleAskMultipleChoice(
   // Check if request was already cancelled
   if (extra?.signal?.aborted) {
     throw new McpError(ErrorCode.InvalidRequest, 'Request was cancelled');
+  }
+
+  // Ensure UI is available for user interaction
+  const uiMessage = await ensureUIAvailable();
+  if (uiMessage) {
+    // No UI available and couldn't open browser, return instructions to user
+    return {
+      content: [
+        {
+          type: 'text',
+          text: uiMessage,
+        },
+      ],
+    };
   }
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -175,7 +190,7 @@ export async function handleAskMultipleChoice(
               responseText += 'INSTRUCTION: Do not ask additional questions. Proceed with implementation based on the answers provided.\n\n';
             } else if (response.completionStatus === 'drill-deeper') {
               responseText += '🔍 User wants to DRILL DEEPER with more questions on this topic.\n';
-              responseText += 'INSTRUCTION: Ask follow-up questions to get more detailed information. Use ask-one-question for open-ended follow-ups or ask-multiple-choice for more structured options.\n\n';
+              responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the ask-multiple-choice tool to get more structured information on this topic.\n\n';
             }
           }
         } else {

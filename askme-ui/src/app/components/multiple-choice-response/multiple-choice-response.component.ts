@@ -169,6 +169,24 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
             
             <button 
               type="button" 
+              class="btn-icon btn-done"
+              (click)="submitResponse('done')"
+              [disabled]="isSubmitting()"
+              title="Submit and I am done with Answering">
+              ✅
+            </button>
+            
+            <button 
+              type="button" 
+              class="btn-icon btn-drill-deeper"
+              (click)="submitResponse('drill-deeper')"
+              [disabled]="isSubmitting()"
+              title="Submit, drill deeper with more multiple choice questions">
+              🔍
+            </button>
+            
+            <button 
+              type="button" 
               class="btn-primary"
               (click)="submitResponse('normal')"
               [disabled]="isSubmitting()">
@@ -177,32 +195,6 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
                 Submitting...
               } @else {
                 Submit Response
-              }
-            </button>
-            
-            <button 
-              type="button" 
-              class="btn-done"
-              (click)="submitResponse('done')"
-              [disabled]="isSubmitting()">
-              @if (isSubmitting()) {
-                <span class="spinner"></span>
-                Submitting...
-              } @else {
-                Submit and I am done with Answering
-              }
-            </button>
-            
-            <button 
-              type="button" 
-              class="btn-drill-deeper"
-              (click)="submitResponse('drill-deeper')"
-              [disabled]="isSubmitting()">
-              @if (isSubmitting()) {
-                <span class="spinner"></span>
-                Submitting...
-              } @else {
-                Submit, drill deeper by asking more
               }
             </button>
           </div>
@@ -603,6 +595,49 @@ import { MultipleChoiceQuestion, MultipleChoiceOption } from '@ask-me-mcp/askme-
     }
 
     .btn-primary:disabled, .btn-secondary:disabled, .btn-done:disabled, .btn-drill-deeper:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-icon {
+      padding: 0.5rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      border: none;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      transform: scale(1.1);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-icon.btn-done {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-icon.btn-done:hover:not(:disabled) {
+      background: #218838;
+    }
+
+    .btn-icon.btn-drill-deeper {
+      background: #6f42c1;
+      color: white;
+    }
+
+    .btn-icon.btn-drill-deeper:hover:not(:disabled) {
+      background: #5a32a3;
+    }
+
+    .btn-icon:disabled {
       opacity: 0.6;
       cursor: not-allowed;
     }

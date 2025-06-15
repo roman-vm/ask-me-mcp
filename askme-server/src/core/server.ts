@@ -5,7 +5,7 @@
  * Handles tool and prompt registration, and request routing.
  * 
  * Capabilities:
- * - Tools: Interactive human-in-the-loop tools (ask-one-question, ask-multiple-choice, challenge-hypothesis)
+ * - Tools: Interactive human-in-the-loop tools (ask-one-question, ask-multiple-choice, challenge-hypothesis, choose-next)
  * - Prompts: Template-based prompts for human guidance (human-decision, expert-consultation, creative-brainstorm)
  */
 
@@ -25,9 +25,11 @@ import {
   handleAskOneQuestion,
   handleAskMultipleChoice,
   handleChallengeHypothesis,
+  handleChooseNext,
   type AskOneQuestionArgs,
   type AskMultipleChoiceArgs,
-  type ChallengeHypothesisArgs
+  type ChallengeHypothesisArgs,
+  type ChooseNextArgs
 } from '../tools/index.js';
 import { 
   ALL_PROMPTS,
@@ -136,6 +138,14 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
       case 'challenge-hypothesis':
         return await handleChallengeHypothesis(
           args as unknown as ChallengeHypothesisArgs,
+          requestManager.getStorage(),
+          notifyBrowser,
+          extra
+        );
+        
+      case 'choose-next':
+        return await handleChooseNext(
+          args as unknown as ChooseNextArgs,
           requestManager.getStorage(),
           notifyBrowser,
           extra

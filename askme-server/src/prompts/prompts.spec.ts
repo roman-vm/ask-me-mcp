@@ -9,6 +9,7 @@ import {
   generateExpertConsultationPrompt,
   generateCreativeBrainstormPrompt,
   generateSuggestFollowUpPrompt,
+  generateRefineDocumentPrompt,
   ALL_PROMPTS,
   PROMPT_GENERATORS
 } from './index.js';
@@ -16,12 +17,13 @@ import {
 describe('MCP Prompts', () => {
   describe('ALL_PROMPTS', () => {
     it('should export all available prompts', () => {
-      expect(ALL_PROMPTS).toHaveLength(4);
+      expect(ALL_PROMPTS).toHaveLength(5);
       expect(ALL_PROMPTS.map(p => p.name)).toEqual([
         'human-decision',
         'expert-consultation', 
         'creative-brainstorm',
-        'suggest-follow-up-questions'
+        'suggest-follow-up-questions',
+        'refine-document'
       ]);
     });
 
@@ -219,13 +221,46 @@ describe('MCP Prompts', () => {
     });
   });
 
+  describe('generateRefineDocumentPrompt', () => {
+    it('should generate basic prompt with required args', async () => {
+      const result = await generateRefineDocumentPrompt({
+        documentName: 'Project Requirements.md'
+      });
+
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0].role).toBe('user');
+      expect(result.messages[0].content.type).toBe('text');
+      
+      const text = result.messages[0].content.text;
+      expect(text).toContain('**Doc‑Refine‑GPT**');
+      expect(text).toContain('iteratively improve a source document');
+      expect(text).toContain('ask-multiple-choice');
+      expect(text).toContain('ask-one-question');
+      expect(text).toContain('challenge-hypothesis');
+      expect(text).toContain('LOAD → ANALYSE → (IF needed) QUESTION → INCORPORATE ANSWER → REPEAT → DELIVER REFINED DOC');
+    });
+
+    it('should include document name in description', async () => {
+      const result = await generateRefineDocumentPrompt({
+        documentName: 'API Documentation'
+      });
+
+      expect(result.description).toContain('API Documentation');
+      
+      const text = result.messages[0].content.text;
+      expect(text).toContain('iteratively improve a source document');
+      expect(text).toContain('# == END OF PROMPT ==');
+    });
+  });
+
   describe('Prompt message format', () => {
     it('should return valid PromptMessage format for all generators', async () => {
       const testCases = [
         () => generateHumanDecisionPrompt({ context: 'Test decision' }),
         () => generateExpertConsultationPrompt({ topic: 'Test', expertise_area: 'Testing' }),
         () => generateCreativeBrainstormPrompt({ challenge: 'Test challenge' }),
-        () => generateSuggestFollowUpPrompt({ originalQuestion: 'Test question', response: 'Test response' })
+        () => generateSuggestFollowUpPrompt({ originalQuestion: 'Test question', response: 'Test response' }),
+        () => generateRefineDocumentPrompt({ documentName: 'Test Document' })
       ];
 
       for (const testCase of testCases) {

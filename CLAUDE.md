@@ -161,10 +161,17 @@ npx nx affected:lint
 - **Main Server** (`askme-server/src/main.ts`): Minimal entry point that orchestrates core modules
 - **Core Modules** (`askme-server/src/core/`):
   - `server.ts`: MCP server setup and tool registration
-  - `browser-bridge.ts`: HTTP/SSE communication with browser UI
+  - `browser-bridge.ts`: HTTP/SSE communication with browser UI, automatic browser opening
   - `request-manager.ts`: Request lifecycle and storage management
 - **Tools** (`askme-server/src/tools/`): Individual tool implementations with clean separation
 - **Browser Bridge**: Minimal HTTP server on port 3000 for UI communication
+
+### Automatic Browser Opening
+- **Cross-Platform Support**: Detects when UI is not connected and automatically opens browser
+- **Platform Commands**: macOS (`open`), Windows (`start`), Linux (`xdg-open`)
+- **Fallback Instructions**: Provides manual setup instructions if automatic opening fails
+- **UI Connection Detection**: Uses SSE connection count (`sseConnections.size`) to detect active UI
+- **Integration**: All tools (ask-one-question, ask-multiple-choice, challenge-hypothesis, choose-next) check UI availability before processing
 
 ### Frontend Architecture
 - Uses Angular signals for reactive state management
@@ -176,6 +183,13 @@ npx nx affected:lint
   - **RequestDisplayComponent**: Shows human request details
   - **ResponseInputComponent**: Form for human responses with quick actions  
   - **MultipleChoiceResponseComponent**: Enhanced with priority arrows and "why" fields
+  - **HypothesisResponseComponent**: Agreement-based evaluation with emoji scale
+
+### UI Enhancement Features
+- **Icon Button Design**: Small circular completion status buttons (✅ Done, 🔍 Drill Deeper) positioned between "Clear" and "Submit"
+- **Completion Status**: Three-state completion system (submit, done, drill-deeper) across all tool types
+- **Tool-Specific Drilling**: Drill deeper stays within the same tool type (ask-multiple-choice → ask-multiple-choice, etc.)
+- **Responsive Design**: CSS `.btn-icon` class with hover effects and proper spacing
 
 ### Testing Approach
 - Test-driven development with comprehensive test coverage

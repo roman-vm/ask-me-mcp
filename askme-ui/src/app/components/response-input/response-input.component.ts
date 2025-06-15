@@ -87,6 +87,22 @@ import { FormsModule } from '@angular/forms';
                 {{ customResponse.length }} / 1000
               </span>
               <button 
+                type="button"
+                class="btn-icon btn-done"
+                (click)="submitResponseWithStatus('done')"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                title="Submit and I am done with Answering">
+                ✅
+              </button>
+              <button 
+                type="button"
+                class="btn-icon btn-drill-deeper"
+                (click)="submitResponseWithStatus('drill-deeper')"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                title="Submit, drill deeper with more single questions">
+                🔍
+              </button>
+              <button 
                 type="submit" 
                 class="submit-btn"
                 [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000">
@@ -279,6 +295,49 @@ import { FormsModule } from '@angular/forms';
       cursor: not-allowed;
     }
 
+    .btn-icon {
+      padding: 0.5rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      border: none;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      transform: scale(1.1);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-icon.btn-done {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-icon.btn-done:hover:not(:disabled) {
+      background: #218838;
+    }
+
+    .btn-icon.btn-drill-deeper {
+      background: #6f42c1;
+      color: white;
+    }
+
+    .btn-icon.btn-drill-deeper:hover:not(:disabled) {
+      background: #5a32a3;
+    }
+
+    .btn-icon:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     @media (max-width: 480px) {
       .quick-responses {
         flex-direction: column;
@@ -303,7 +362,7 @@ import { FormsModule } from '@angular/forms';
 })
 export class ResponseInputComponent {
   @Input({ required: true }) requestId!: string;
-  @Output() responseSubmitted = new EventEmitter<{ requestId: string; response: string }>();
+  @Output() responseSubmitted = new EventEmitter<{ requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' }>();
   @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
   customResponse = '';
@@ -322,6 +381,12 @@ export class ResponseInputComponent {
   submitCustomResponse() {
     if (this.customResponse.trim() && this.customResponse.length <= 1000) {
       this.submitResponse(this.customResponse.trim());
+    }
+  }
+
+  submitResponseWithStatus(completionStatus: 'done' | 'drill-deeper') {
+    if (this.customResponse.trim() && this.customResponse.length <= 1000) {
+      this.submitResponse(this.customResponse.trim(), completionStatus);
     }
   }
 
@@ -348,14 +413,20 @@ export class ResponseInputComponent {
     });
   }
 
-  private submitResponse(response: string) {
+  private submitResponse(response: string, completionStatus?: 'done' | 'drill-deeper') {
     if (this.isSubmitting) return;
 
     this.isSubmitting = true;
-    this.responseSubmitted.emit({
+    const responseData: { requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' } = {
       requestId: this.requestId,
       response
-    });
+    };
+    
+    if (completionStatus) {
+      responseData.completionStatus = completionStatus;
+    }
+    
+    this.responseSubmitted.emit(responseData);
 
     // Reset form after a delay (parent component handles the actual submission)
     setTimeout(() => {

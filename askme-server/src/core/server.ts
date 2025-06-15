@@ -112,7 +112,7 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
   });
 
   // Register the tool call handler
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const toolName = request.params.name;
     const args = request.params.arguments as Record<string, unknown>;
     
@@ -121,21 +121,24 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
         return await handleAskOneQuestion(
           args as unknown as AskOneQuestionArgs,
           requestManager.getStorage(),
-          notifyBrowser
+          notifyBrowser,
+          extra
         );
         
       case 'ask-multiple-choice':
         return await handleAskMultipleChoice(
           args as unknown as AskMultipleChoiceArgs,
           requestManager.getStorage(),
-          notifyBrowser
+          notifyBrowser,
+          extra
         );
         
       case 'challenge-hypothesis':
         return await handleChallengeHypothesis(
           args as unknown as ChallengeHypothesisArgs,
           requestManager.getStorage(),
-          notifyBrowser
+          notifyBrowser,
+          extra
         );
         
       default:

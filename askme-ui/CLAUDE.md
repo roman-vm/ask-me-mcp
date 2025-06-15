@@ -152,3 +152,67 @@ All response components follow a consistent bail-out button pattern for tool swi
 - Additional submit buttons next to regular Submit button
 - Color-coded: Green for "done", Purple for "drill deeper", Blue for normal
 - Sends `completionStatus` field in response for server processing
+
+## Request Lifecycle & State Management
+
+### Timeout and Cancellation Handling
+
+#### Message Type Tracking
+The UI now tracks the reason for request clearing to show appropriate user feedback:
+
+```typescript
+// In MCP Client Service
+private _lastClearReason = signal<'timeout' | 'cancelled' | null>(null);
+lastClearReason = this._lastClearReason.asReadonly();
+
+// Set reason before clearing requests
+case 'request_timeout': this._lastClearReason.set('timeout');
+case 'request_cancelled': this._lastClearReason.set('cancelled');
+```
+
+#### UI State Management Pattern
+Request clearing detection in RequestHandlerComponent:
+
+```typescript
+// Detect request clearing and show appropriate message
+if (!activeRequest && this.currentRequest()) {
+  const clearReason = this.mcpClient.lastClearReason();
+  if (clearReason === 'timeout') this.showTimeoutMessage();
+  else if (clearReason === 'cancelled') this.showCancellationMessage();
+}
+```
+
+#### Sequential Message Display
+**IMPORTANT**: User feedback messages show exclusively, then fade to waiting state:
+
+```typescript
+// Template structure - nested @if/@else for sequential display
+@if (recentTimeout(); as timeout) {
+  // Show timeout message only
+} @else {
+  @if (recentCancellation(); as cancellation) {
+    // Show cancellation message only  
+  } @else {
+    // Show waiting UI only
+  }
+}
+```
+
+**Angular Template Limitation**: Cannot use `as` expressions with `@else if` blocks. Must use nested `@if/@else` structure instead.
+
+#### Message Types & Styling
+- **Timeout**: Orange banner with ⏰ "Request Timed Out" 
+- **Cancellation**: Red banner with ❌ "Aborted by Client"
+- **Waiting**: Blue banner with connection status
+- **Auto-dismiss**: All messages fade after 10 seconds
+
+#### SSE Message Handling
+The service handles these server events:
+- `request_timeout` → Shows timeout message and clears UI
+- `request_cancelled` → Shows cancellation message and clears UI  
+- `new_request` → Clears previous messages and shows new request
+
+### Testing Considerations
+- Mock `lastClearReason` signal when testing request clearing scenarios
+- Test sequential message display (timeout → waiting, cancellation → waiting)
+- Verify message auto-dismissal after 10 seconds

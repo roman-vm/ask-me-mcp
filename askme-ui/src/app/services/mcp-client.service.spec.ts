@@ -262,5 +262,47 @@ describe('McpClientService', () => {
         expect(requests).toHaveLength(0);
       });
     });
+
+    it('should handle request cancellation messages', () => {
+      service.connect('demo');
+      
+      // First add a request
+      const newRequestMessage = {
+        type: 'new_request',
+        data: {
+          id: 'req-1',
+          question: 'Test question',
+          timestamp: new Date().toISOString(),
+          type: 'single-question'
+        }
+      };
+      
+      mockEventSource.onmessage({
+        data: JSON.stringify(newRequestMessage)
+      });
+      
+      // Verify request was added
+      service.requests.subscribe(requests => {
+        expect(requests).toHaveLength(1);
+      });
+      
+      // Now send cancellation message
+      const cancellationMessage = {
+        type: 'request_cancelled',
+        data: {
+          requestId: 'req-1',
+          message: 'Request was cancelled by the client'
+        }
+      };
+      
+      mockEventSource.onmessage({
+        data: JSON.stringify(cancellationMessage)
+      });
+      
+      // Verify request was cleared
+      service.requests.subscribe(requests => {
+        expect(requests).toHaveLength(0);
+      });
+    });
   });
 });

@@ -27,6 +27,10 @@ export class McpClientService {
   connected = signal(false);
   private requestsSubject = new BehaviorSubject<QueuedRequest[]>([]);
   requests = this.requestsSubject.asObservable();
+  
+  // Track last message type for request clearing context
+  private _lastClearReason = signal<'timeout' | 'cancelled' | null>(null);
+  lastClearReason = this._lastClearReason.asReadonly();
 
   /**
    * Connect to the MCP server
@@ -155,6 +159,9 @@ export class McpClientService {
         };
         console.log('New request received:', request);
         
+        // Clear any previous clear reason since we have a new request
+        this._lastClearReason.set(null);
+        
         // Replace any existing requests (simple single-request model)
         this.requestsSubject.next([request]);
         break;
@@ -164,6 +171,9 @@ export class McpClientService {
         const { requestId } = message.data;
         console.log('Request timed out:', requestId);
         
+        // Set clear reason before clearing requests
+        this._lastClearReason.set('timeout');
+        
         // Clear the request from UI
         this.requestsSubject.next([]);
         
@@ -171,6 +181,26 @@ export class McpClientService {
         if ('Notification' in window && Notification.permission === 'granted') {
           new Notification('Request Timeout', {
             body: 'The current question timed out after 5 minutes of no response.',
+            icon: '/favicon.ico'
+          });
+        }
+        break;
+      }
+
+      case 'request_cancelled': {
+        const { requestId } = message.data;
+        console.log('Request cancelled by client:', requestId);
+        
+        // Set clear reason before clearing requests
+        this._lastClearReason.set('cancelled');
+        
+        // Clear the request from UI
+        this.requestsSubject.next([]);
+        
+        // Show user notification about cancellation
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Request Cancelled', {
+            body: 'The current question was cancelled by the client.',
             icon: '/favicon.ico'
           });
         }

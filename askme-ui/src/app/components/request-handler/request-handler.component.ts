@@ -74,19 +74,27 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
                 <p>{{ timeout.message }}</p>
                 <p class="timeout-time">Occurred at {{ timeout.timestamp | date:'short' }}</p>
               </div>
+            } @else {
+              @if (recentCancellation(); as cancellation) {
+                <div class="cancellation-message">
+                  <h2>❌ Aborted by Client</h2>
+                  <p>{{ cancellation.message }}</p>
+                  <p class="cancellation-time">Occurred at {{ cancellation.timestamp | date:'short' }}</p>
+                </div>
+              } @else {
+                <div class="waiting-message">
+                  <h2>Waiting for requests...</h2>
+                  <p>MCP clients can send questions using the ask-one-question, ask-multiple-choice, or challenge-hypothesis tools.</p>
+                  <div class="connection-info">
+                    @if (connected()) {
+                      <span class="status-text connected">✓ Connected to server</span>
+                    } @else {
+                      <span class="status-text disconnected">✗ Disconnected from server</span>
+                    }
+                  </div>
+                </div>
+              }
             }
-            
-            <div class="waiting-message">
-              <h2>Waiting for requests...</h2>
-              <p>MCP clients can send questions using the ask-one-question, ask-multiple-choice, or challenge-hypothesis tools.</p>
-              <div class="connection-info">
-                @if (connected()) {
-                  <span class="status-text connected">✓ Connected to server</span>
-                } @else {
-                  <span class="status-text disconnected">✗ Disconnected from server</span>
-                }
-              </div>
-            </div>
           </div>
         }
       </main>
@@ -241,6 +249,33 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
       font-style: italic;
     }
 
+    .cancellation-message {
+      background: rgba(255, 235, 238, 0.95);
+      border: 2px solid #f44336;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    .cancellation-message h2 {
+      margin: 0 0 1rem 0;
+      color: #c62828;
+      font-size: 1.25rem;
+    }
+
+    .cancellation-message p {
+      margin: 0.5rem 0;
+      color: #b71c1c;
+    }
+
+    .cancellation-time {
+      font-size: 0.9rem;
+      opacity: 0.8;
+      font-style: italic;
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(-10px); }
       to { opacity: 1; transform: translateY(0); }
@@ -275,6 +310,9 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   
   // Track recent timeout for user feedback
   recentTimeout = signal<{ message: string; timestamp: Date } | null>(null);
+  
+  // Track recent cancellation for user feedback
+  recentCancellation = signal<{ message: string; timestamp: Date } | null>(null);
 
   ngOnInit() {
     // Request notification permission
@@ -291,9 +329,14 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       // Just take the first active request if any
       const activeRequest = requests.find(r => r.status === 'pending' || r.status === 'active');
       
-      // If request was cleared (due to timeout), show timeout message
+      // If request was cleared (due to timeout or cancellation), show appropriate message
       if (!activeRequest && this.currentRequest()) {
-        this.showTimeoutMessage();
+        const clearReason = this.mcpClient.lastClearReason();
+        if (clearReason === 'timeout') {
+          this.showTimeoutMessage();
+        } else if (clearReason === 'cancelled') {
+          this.showCancellationMessage();
+        }
       }
       
       this.currentRequest.set(activeRequest || null);
@@ -423,6 +466,18 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
     // Clear timeout message after 10 seconds
     setTimeout(() => {
       this.recentTimeout.set(null);
+    }, 10000);
+  }
+
+  private showCancellationMessage(): void {
+    this.recentCancellation.set({
+      message: 'The previous question was aborted by the client.',
+      timestamp: new Date()
+    });
+    
+    // Clear cancellation message after 10 seconds
+    setTimeout(() => {
+      this.recentCancellation.set(null);
     }, 10000);
   }
 }

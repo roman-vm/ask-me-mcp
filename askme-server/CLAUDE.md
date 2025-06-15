@@ -128,6 +128,60 @@ The `ask-multiple-choice` tool now processes an optional `completionStatus` fiel
 
 This feature allows humans to explicitly guide the MCP client's next actions, improving the human-in-the-loop workflow efficiency.
 
+## MCP Client Abort/Cancellation Handling
+
+### Overview
+When MCP clients abort requests (e.g., pressing ESC in Claude Code), the server now detects this via the MCP SDK's built-in `AbortSignal` mechanism and properly cleans up stale requests in the browser UI.
+
+### Implementation Details
+
+#### Server-Side Abort Detection
+All tool handlers now accept an `extra?: { signal?: AbortSignal }` parameter:
+
+```typescript
+export async function handleAskOneQuestion(
+  args: AskOneQuestionArgs,
+  requestStorage: Map<string, any>,
+  notifyBrowser: (message: any) => void,
+  extra?: { signal?: AbortSignal }  // ← Added for abort detection
+): Promise<any>
+```
+
+#### Abort Detection Pattern
+1. **Early Detection**: Check if request was already cancelled before processing
+   ```typescript
+   if (extra?.signal?.aborted) {
+     throw new McpError(ErrorCode.InvalidRequest, 'Request was cancelled');
+   }
+   ```
+
+2. **Runtime Detection**: Listen for abort events during request lifecycle
+   ```typescript
+   const abortListener = () => {
+     // Clean up request storage
+     requestStorage.delete(requestId);
+     // Notify browser of cancellation
+     notifyBrowser({ type: 'request_cancelled', data: { requestId, message } });
+     // Reject promise
+     reject(new McpError(ErrorCode.InvalidRequest, 'Request was cancelled by client'));
+   };
+   extra?.signal?.addEventListener('abort', abortListener);
+   ```
+
+3. **Cleanup**: Properly remove event listeners in timeout handlers and response handlers
+
+#### Browser Notification Messages
+- **Timeout**: `{ type: 'request_timeout', data: { requestId, message } }`
+- **Cancellation**: `{ type: 'request_cancelled', data: { requestId, message } }`
+
+### MCP Protocol Integration
+- Uses native `AbortSignal` from `@modelcontextprotocol/sdk`
+- Responds to `notifications/cancelled` protocol messages
+- Server request handler receives `extra` parameter: `server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {...})`
+
+### Error Code Usage
+Use `ErrorCode.InvalidRequest` for cancellation errors since `ErrorCode.Cancelled` doesn't exist in the MCP SDK.
+
 ## MCP Prompts
 
 The Ask-Me MCP server also provides **prompts** - reusable, parameterized text templates that clients can invoke for consistent question formatting and response guidance.

@@ -85,9 +85,15 @@ function getAgreementText(level: AgreementLevel): string {
 export async function handleChallengeHypothesis(
   args: ChallengeHypothesisArgs,
   requestStorage: Map<string, any>,
-  notifyBrowser: (message: any) => void
+  notifyBrowser: (message: any) => void,
+  extra?: { signal?: AbortSignal }
 ): Promise<any> {
   const { title, description, hypotheses } = args;
+
+  // Check if request was already cancelled
+  if (extra?.signal?.aborted) {
+    throw new McpError(ErrorCode.InvalidRequest, 'Request was cancelled');
+  }
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   
@@ -118,6 +124,32 @@ export async function handleChallengeHypothesis(
 
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
+    // Set up abort listener for client-side cancellation
+    const abortListener = () => {
+      console.error(`[challenge-hypothesis] Request ${requestId} was cancelled by client`);
+      
+      // Clean up pending request
+      if (requestStorage.has(requestId)) {
+        requestStorage.delete(requestId);
+        
+        // Notify browser that request was cancelled
+        notifyBrowser({
+          type: 'request_cancelled',
+          data: {
+            requestId,
+            message: 'Request was cancelled by the client'
+          }
+        });
+        
+        reject(new McpError(ErrorCode.InvalidRequest, 'Request was cancelled by client'));
+      }
+    };
+
+    // Add abort listener if signal is available
+    if (extra?.signal) {
+      extra.signal.addEventListener('abort', abortListener);
+    }
+
     requestStorage.set(requestId, { 
       requestId, 
       resolve: (response) => {
@@ -188,9 +220,14 @@ export async function handleChallengeHypothesis(
     });
 
     // Set a timeout to prevent indefinite waiting
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
+        
+        // Clean up abort listener
+        if (extra?.signal) {
+          extra.signal.removeEventListener('abort', abortListener);
+        }
         
         // Notify browser that request timed out
         notifyBrowser({
@@ -204,5 +241,27 @@ export async function handleChallengeHypothesis(
         reject(new Error('Request timeout'));
       }
     }, 300000); // 5 minutes timeout
+
+    // Override the resolve/reject in storage to clean up listeners
+    const originalStoredData = requestStorage.get(requestId);
+    if (originalStoredData) {
+      requestStorage.set(requestId, {
+        ...originalStoredData,
+        resolve: (response: any) => {
+          clearTimeout(timeoutId);
+          if (extra?.signal) {
+            extra.signal.removeEventListener('abort', abortListener);
+          }
+          originalStoredData.resolve(response);
+        },
+        reject: (error: any) => {
+          clearTimeout(timeoutId);
+          if (extra?.signal) {
+            extra.signal.removeEventListener('abort', abortListener);
+          }
+          originalStoredData.reject(error);
+        }
+      });
+    }
   });
 }

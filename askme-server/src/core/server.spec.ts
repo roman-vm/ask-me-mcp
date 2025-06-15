@@ -48,10 +48,11 @@ describe('MCP Server Core', () => {
 
   describe('Prompts Integration', () => {
     it('should have all expected prompts available', () => {
-      expect(ALL_PROMPTS).toHaveLength(3);
+      expect(ALL_PROMPTS).toHaveLength(4);
       expect(ALL_PROMPTS.map(p => p.name)).toContain('human-decision');
       expect(ALL_PROMPTS.map(p => p.name)).toContain('expert-consultation');
       expect(ALL_PROMPTS.map(p => p.name)).toContain('creative-brainstorm');
+      expect(ALL_PROMPTS.map(p => p.name)).toContain('suggest-follow-up-questions');
     });
 
     it('should have valid prompt structures', () => {

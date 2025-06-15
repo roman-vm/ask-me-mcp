@@ -13,10 +13,76 @@ import { RequestManager } from './core/request-manager.js';
 import { startBrowserBridge } from './core/browser-bridge.js';
 
 /**
+ * Parse command line arguments
+ */
+function parseArgs(): { port: number; help: boolean } {
+  const args = process.argv.slice(2);
+  let port = 3000; // Default port
+  let help = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    
+    if (arg === '--port' || arg === '-p') {
+      const portArg = args[i + 1];
+      if (!portArg || isNaN(Number(portArg))) {
+        console.error('[ask-me-mcp] Error: --port requires a valid port number');
+        process.exit(1);
+      }
+      port = Number(portArg);
+      if (port < 1 || port > 65535) {
+        console.error('[ask-me-mcp] Error: Port must be between 1 and 65535');
+        process.exit(1);
+      }
+      i++; // Skip the next argument since it's the port value
+    } else if (arg === '--help' || arg === '-h') {
+      help = true;
+    } else if (arg.startsWith('-')) {
+      console.error(`[ask-me-mcp] Error: Unknown argument: ${arg}`);
+      console.error('[ask-me-mcp] Use --help for usage information');
+      process.exit(1);
+    }
+  }
+
+  return { port, help };
+}
+
+/**
+ * Display help message
+ */
+function showHelp(): void {
+  console.error(`
+Ask-Me MCP Server - Human-in-the-Loop MCP Server
+
+Usage: node main.js [options]
+
+Options:
+  --port, -p <number>    Port for the browser bridge HTTP server (default: 3000)
+  --help, -h             Show this help message
+
+Examples:
+  node main.js                    # Use default port 3000
+  node main.js --port 4711        # Use port 4711
+  node main.js -p 8080            # Use port 8080
+
+The server uses stdio transport for MCP communication and starts an HTTP server
+for browser UI communication on the specified port.
+`);
+}
+
+/**
  * Main application entry point
  */
 async function main() {
   try {
+    // Parse command line arguments
+    const { port, help } = parseArgs();
+    
+    if (help) {
+      showHelp();
+      process.exit(0);
+    }
+
     // Initialize request manager
     const requestManager = new RequestManager();
     
@@ -30,8 +96,12 @@ async function main() {
       requestManager
     );
     
-    // Start the browser bridge HTTP server
-    const httpServer = startBrowserBridge(requestManager.getStorage());
+    // Start the browser bridge HTTP server with specified port
+    const httpServer = startBrowserBridge(requestManager.getStorage(), port);
+    
+    // Log port information
+    console.error(`[ask-me-mcp] Browser bridge will start on port ${port}`);
+    console.error(`[ask-me-mcp] Web UI should connect to http://localhost:${port}`);
     
     // Start the MCP server with stdio transport
     await startMCPServer(server);

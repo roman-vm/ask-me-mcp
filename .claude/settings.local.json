@@ -22,7 +22,8 @@
       "mcp__askme__challenge-hypothesis",
       "mcp__askme__ask-multiple-choice",
       "Bash(rg:*)",
-      "WebFetch(domain:modelcontextprotocol.io)"
+      "WebFetch(domain:modelcontextprotocol.io)",
+      "Bash(npx nx e2e:*)"
     ],
     "deny": []
   }

@@ -38,10 +38,46 @@ Or if you prefer to use node directly:
 }
 ```
 
+Or with a custom port for the browser bridge:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "node",
+      "args": ["/full/path/to/AskMeMCP/dist/askme-server/main.js", "--port", "4711"]
+    }
+  }
+}
+```
+
 **Prerequisites:**
 1. Build the server: `npx nx build askme-server`
 2. Start the web UI: `npx nx serve askme-ui`
 3. Use the full absolute path in the configuration
+
+## Server CLI Options
+
+The MCP server supports the following command line options:
+
+```bash
+# Use default port 3000
+node dist/askme-server/main.js
+
+# Use custom port
+node dist/askme-server/main.js --port 4711
+node dist/askme-server/main.js -p 8080
+
+# Show help
+node dist/askme-server/main.js --help
+node dist/askme-server/main.js -h
+```
+
+**Port Configuration:**
+- **Default**: 3000 (browser bridge HTTP server)
+- **Range**: 1-65535
+- **Purpose**: Avoids port conflicts during testing or when running multiple instances
+- **MCP Transport**: Always uses stdio (port only affects browser bridge)
 
 ## Essential Commands
 

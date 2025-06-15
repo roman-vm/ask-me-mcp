@@ -159,6 +159,23 @@ export class McpClientService {
         this.requestsSubject.next([request]);
         break;
       }
+
+      case 'request_timeout': {
+        const { requestId } = message.data;
+        console.log('Request timed out:', requestId);
+        
+        // Clear the request from UI
+        this.requestsSubject.next([]);
+        
+        // Show user notification about timeout
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Request Timeout', {
+            body: 'The current question timed out after 5 minutes of no response.',
+            icon: '/favicon.ico'
+          });
+        }
+        break;
+      }
         
       default:
         console.log('Unknown message type:', message.type);

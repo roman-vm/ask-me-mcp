@@ -219,4 +219,48 @@ describe('McpClientService', () => {
       req.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
     });
   });
+
+  describe('timeout handling', () => {
+    it('should handle request timeout messages', () => {
+      service.connect('demo');
+      
+      // First add a request
+      const newRequestMessage = {
+        type: 'new_request',
+        data: {
+          id: 'req-1',
+          question: 'Test question',
+          timestamp: new Date().toISOString(),
+          type: 'single-question'
+        }
+      };
+      
+      mockEventSource.onmessage({
+        data: JSON.stringify(newRequestMessage)
+      });
+      
+      // Verify request was added
+      service.requests.subscribe(requests => {
+        expect(requests).toHaveLength(1);
+      });
+      
+      // Now send timeout message
+      const timeoutMessage = {
+        type: 'request_timeout',
+        data: {
+          requestId: 'req-1',
+          message: 'Request timed out after 5 minutes - no response received'
+        }
+      };
+      
+      mockEventSource.onmessage({
+        data: JSON.stringify(timeoutMessage)
+      });
+      
+      // Verify request was cleared
+      service.requests.subscribe(requests => {
+        expect(requests).toHaveLength(0);
+      });
+    });
+  });
 });

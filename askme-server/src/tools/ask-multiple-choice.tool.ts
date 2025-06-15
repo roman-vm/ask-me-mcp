@@ -180,6 +180,16 @@ export async function handleAskMultipleChoice(
     setTimeout(() => {
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
+        
+        // Notify browser that request timed out
+        notifyBrowser({
+          type: 'request_timeout',
+          data: {
+            requestId,
+            message: 'Request timed out after 5 minutes - no response received'
+          }
+        });
+        
         reject(new Error('Request timeout'));
       }
     }, 300000); // 5 minutes timeout

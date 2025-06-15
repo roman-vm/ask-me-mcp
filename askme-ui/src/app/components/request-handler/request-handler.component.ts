@@ -68,6 +68,14 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
           </div>
         } @else {
           <div class="no-request">
+            @if (recentTimeout(); as timeout) {
+              <div class="timeout-message">
+                <h2>⏰ Request Timed Out</h2>
+                <p>{{ timeout.message }}</p>
+                <p class="timeout-time">Occurred at {{ timeout.timestamp | date:'short' }}</p>
+              </div>
+            }
+            
             <div class="waiting-message">
               <h2>Waiting for requests...</h2>
               <p>MCP clients can send questions using the ask-one-question, ask-multiple-choice, or challenge-hypothesis tools.</p>
@@ -206,6 +214,38 @@ import { QueuedRequest, MultipleChoiceQuestion, HypothesisChallenge } from '@ask
       color: #dc3545;
     }
 
+    .timeout-message {
+      background: rgba(255, 243, 205, 0.95);
+      border: 2px solid #ff9800;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    .timeout-message h2 {
+      margin: 0 0 1rem 0;
+      color: #e65100;
+      font-size: 1.25rem;
+    }
+
+    .timeout-message p {
+      margin: 0.5rem 0;
+      color: #bf360c;
+    }
+
+    .timeout-time {
+      font-size: 0.9rem;
+      opacity: 0.8;
+      font-style: italic;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     @media (max-width: 768px) {
       .handler-header {
         padding: 1rem;
@@ -232,6 +272,9 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   // Simple current request signal
   currentRequest = signal<QueuedRequest | null>(null);
   connected = this.mcpClient.connected;
+  
+  // Track recent timeout for user feedback
+  recentTimeout = signal<{ message: string; timestamp: Date } | null>(null);
 
   ngOnInit() {
     // Request notification permission
@@ -247,6 +290,12 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
     this.mcpClient.requests.subscribe(requests => {
       // Just take the first active request if any
       const activeRequest = requests.find(r => r.status === 'pending' || r.status === 'active');
+      
+      // If request was cleared (due to timeout), show timeout message
+      if (!activeRequest && this.currentRequest()) {
+        this.showTimeoutMessage();
+      }
+      
       this.currentRequest.set(activeRequest || null);
       
       // Show notification for new requests
@@ -363,5 +412,17 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       return request.context['challenge'] as HypothesisChallenge;
     }
     return { id: '', title: '', hypotheses: [] };
+  }
+
+  private showTimeoutMessage(): void {
+    this.recentTimeout.set({
+      message: 'The previous question timed out after 5 minutes of no response.',
+      timestamp: new Date()
+    });
+    
+    // Clear timeout message after 10 seconds
+    setTimeout(() => {
+      this.recentTimeout.set(null);
+    }, 10000);
   }
 }

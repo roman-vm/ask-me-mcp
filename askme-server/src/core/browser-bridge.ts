@@ -8,11 +8,42 @@
 import * as http from 'http';
 import { exec } from 'child_process';
 import * as os from 'os';
+import * as path from 'path';
+import * as fs from 'fs';
+import * as net from 'net';
 
 /**
  * Set of active Server-Sent Events connections
  */
 const sseConnections = new Set<http.ServerResponse>();
+
+/**
+ * Store the actual port being used by the server
+ */
+let actualPort: number = 0;
+
+/**
+ * Find an available port starting from the given port
+ */
+function findAvailablePort(startPort: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    
+    server.listen(startPort, () => {
+      const port = (server.address() as net.AddressInfo).port;
+      server.close(() => resolve(port));
+    });
+    
+    server.on('error', (err: any) => {
+      if (err.code === 'EADDRINUSE') {
+        // Port is in use, try next one
+        findAvailablePort(startPort + 1).then(resolve).catch(reject);
+      } else {
+        reject(err);
+      }
+    });
+  });
+}
 
 /**
  * Check if any UI connections are active
@@ -67,7 +98,7 @@ export async function ensureUIAvailable(): Promise<string | null> {
     return null; // UI is already available
   }
   
-  const uiUrl = 'http://localhost:4200';
+  const uiUrl = `http://localhost:${actualPort}`;
   
   try {
     console.error(`[browser-bridge] No UI connections detected, opening browser...`);
@@ -81,19 +112,17 @@ export async function ensureUIAvailable(): Promise<string | null> {
     } else {
       // Browser opened but UI hasn't connected yet, provide manual instructions
       return `🌐 I've attempted to open your browser to ${uiUrl} but the UI hasn't connected yet. Please:\n\n` +
-             `1. Make sure the UI is running: npx nx serve askme-ui\n` +
-             `2. Open your browser to: ${uiUrl}\n` +
-             `3. Try your request again once the UI is loaded\n\n` +
-             `The UI is required to handle your request with human input.`;
+             `1. Open your browser to: ${uiUrl}\n` +
+             `2. Try your request again once the UI is loaded\n\n` +
+             `The UI is served by the MCP server and should be available at the URL above.`;
     }
   } catch (error) {
     // Failed to open browser, provide manual instructions
     return `❌ I couldn't automatically open your browser. Please manually:\n\n` +
-           `1. Make sure the UI is running: npx nx serve askme-ui\n` +
-           `2. Open your browser to: ${uiUrl}\n` +
-           `3. Try your request again once the UI is loaded\n\n` +
+           `1. Open your browser to: ${uiUrl}\n` +
+           `2. Try your request again once the UI is loaded\n\n` +
            `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
-           `The UI is required to handle your request with human input.`;
+           `The UI is served by the MCP server and should be available at the URL above.`;
   }
 }
 
@@ -113,12 +142,64 @@ export function notifyBrowser(message: any): void {
 }
 
 /**
+ * Get the path to the Angular build output directory
+ */
+function getAngularBuildPath(): string {
+  // Navigate to the Angular build output directory
+  // From dist/askme-server/core to the project root, then to dist/askme-ui
+  const angularBuildPath = path.resolve(__dirname, '..', '..', 'askme-ui');
+  
+  return angularBuildPath;
+}
+
+/**
+ * Serve static files with proper MIME types
+ */
+function serveStaticFile(filePath: string, res: http.ServerResponse): void {
+  const ext = path.extname(filePath).toLowerCase();
+  const mimeTypes: { [key: string]: string } = {
+    '.html': 'text/html',
+    '.js': 'application/javascript',
+    '.css': 'text/css',
+    '.json': 'application/json',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.svg': 'image/svg+xml',
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.eot': 'application/vnd.ms-fontobject'
+  };
+
+  const contentType = mimeTypes[ext] || 'application/octet-stream';
+
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404);
+      res.end('File not found');
+      return;
+    }
+
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+    });
+    res.end(data);
+  });
+}
+
+/**
  * Start the HTTP server that bridges communication with the browser
  */
-export function startBrowserBridge(
+export async function startBrowserBridge(
   requestStorage: Map<string, any>,
   port: number = 3000
-): http.Server {
+): Promise<http.Server> {
+  // Find an available port
+  actualPort = await findAvailablePort(port);
+  
   const server = http.createServer((req, res) => {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -153,13 +234,45 @@ export function startBrowserBridge(
     else if (url.pathname === '/mcp/simulate-cancellation' && req.method === 'POST') {
       handleSimulateCancellation(req, res);
     } else {
-      res.writeHead(404);
-      res.end('Not found');
+      // Serve static Angular files
+      const angularBuildPath = getAngularBuildPath();
+      let filePath = path.join(angularBuildPath, url.pathname);
+      
+      // Default to index.html for root path
+      if (url.pathname === '/') {
+        filePath = path.join(angularBuildPath, 'index.html');
+      }
+      
+      // Check if file exists
+      fs.access(filePath, fs.constants.F_OK, (err) => {
+        if (err) {
+          // For Angular routes, serve index.html (SPA routing)
+          const indexPath = path.join(angularBuildPath, 'index.html');
+          fs.access(indexPath, fs.constants.F_OK, (indexErr) => {
+            if (indexErr) {
+              res.writeHead(404);
+              res.end('Angular build not found. Please run: npx nx build askme-ui');
+            } else {
+              serveStaticFile(indexPath, res);
+            }
+          });
+        } else {
+          serveStaticFile(filePath, res);
+        }
+      });
     }
   });
 
-  server.listen(port, () => {
-    console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${port}`);
+  server.listen(actualPort, () => {
+    console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
+    console.error(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+    
+    // Check if Angular build exists
+    const angularBuildPath = getAngularBuildPath();
+    if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
+      console.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
+      console.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
+    }
   });
 
   return server;

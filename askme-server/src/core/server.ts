@@ -167,8 +167,6 @@ export async function startMCPServer(server: Server): Promise<void> {
   console.error('[ask-me-mcp] Process ID:', process.pid);
   console.error('[ask-me-mcp] Node version:', process.version);
   console.error('[ask-me-mcp] Available capabilities: tools, prompts');
-  console.error('[ask-me-mcp] Human responses can be provided at http://localhost:4200');
-  console.error('[ask-me-mcp] Make sure the web UI is running: npx nx serve askme-ui');
   
   const transport = new StdioServerTransport();
   

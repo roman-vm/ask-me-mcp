@@ -34,9 +34,16 @@ export class McpClientService {
 
   /**
    * Get the base URL for MCP server connection
-   * Uses ?port= query parameter if provided, otherwise defaults to localhost:3000
+   * When served from MCP server, uses the same origin
+   * Otherwise uses ?port= query parameter or defaults to localhost:3000
    */
   private getBaseUrl(): string {
+    // If served from MCP server (same origin), use relative URLs
+    if (window.location.port && window.location.hostname === 'localhost') {
+      return '';
+    }
+    
+    // For development mode, use query parameter or default
     const urlParams = new URLSearchParams(window.location.search);
     const port = urlParams.get('port') || '3000';
     return `http://localhost:${port}`;

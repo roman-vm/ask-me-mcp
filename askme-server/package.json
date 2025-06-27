@@ -1,0 +1,56 @@
+{
+  "name": "@ask-me-mcp/server",
+  "version": "1.0.0",
+  "description": "Ask-Me MCP Server - Human-in-the-Loop Model Context Protocol Server",
+  "main": "main.js",
+  "type": "commonjs",
+  "bin": {
+    "ask-me-mcp": "./main.js"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "prepublishOnly": "cd .. && npm run build:server"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "human-in-the-loop",
+    "claude",
+    "ai-assistant",
+    "llm",
+    "interactive",
+    "stdio"
+  ],
+  "author": "Your Name <your.email@example.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourusername/AskMeMCP.git",
+    "directory": "askme-server"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/AskMeMCP/issues"
+  },
+  "homepage": "https://github.com/yourusername/AskMeMCP#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.3",
+    "@ask-me-mcp/shared": "^1.0.0"
+  },
+  "peerDependencies": {
+    "node": ">=18.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "main.js",
+    "core/**/*.js",
+    "tools/**/*.js",
+    "prompts/**/*.js",
+    "README.md",
+    "CLAUDE.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

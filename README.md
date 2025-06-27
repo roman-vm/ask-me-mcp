@@ -1,38 +1,64 @@
 # AskMeMCP - Human-in-the-Loop MCP Server
 
-AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to request human input through a web interface. It implements the `ask-one-question` tool, allowing MCP clients like Claude Code to pause execution and wait for human responses.
+AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to request human input through a web interface. It implements multiple interactive tools (`ask-one-question`, `ask-multiple-choice`, `challenge-hypothesis`, `choose-next`), allowing MCP clients like Claude Code to pause execution and wait for human responses.
 
 ## Features
 
 - **stdio Transport**: Direct integration with Claude Code and other MCP clients
-- **Web UI**: Modern Angular interface for responding to AI requests
-- **Real-time Updates**: Browser notifications and live request queue
-- **Session Management**: FIFO processing of requests with visual feedback
+- **Self-Contained Server**: Serves Angular UI statically - no separate UI server needed
+- **Dynamic Port Allocation**: Automatically finds available port if default is in use
+- **Automatic Browser Opening**: Opens UI automatically when requests arrive
+- **Real-time Updates**: Server-Sent Events for live communication
+- **Multiple Tool Types**: Single questions, multiple choice, hypothesis challenges, and decision workflows
 
-## Quick Start
+## Installation
 
-### 1. Install Dependencies
+### Option 1: Install from npm (Recommended)
 
 ```bash
+npm install -g @ask-me-mcp/server
+```
+
+Then configure Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "ask-me-mcp"
+    }
+  }
+}
+```
+
+Or with a custom port:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "ask-me-mcp",
+      "args": ["--port", "8080"]
+    }
+  }
+}
+```
+
+### Option 2: Build from Source
+
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/AskMeMCP.git
+cd AskMeMCP
+
+# Install dependencies
 npm install
+
+# Build all projects
+npm run build
+
+# Configure Claude Code with full path
 ```
-
-### 2. Build the Projects
-
-```bash
-npx nx build askme-server
-npx nx build askme-ui
-```
-
-### 3. Start the Web UI
-
-```bash
-npx nx serve askme-ui
-```
-
-The UI will be available at http://localhost:4200
-
-### 4. Configure Claude Code
 
 Add to your Claude Code configuration:
 
@@ -40,8 +66,8 @@ Add to your Claude Code configuration:
 {
   "mcpServers": {
     "ask-me": {
-      "command": "bash",
-      "args": ["/full/path/to/AskMeMCP/run-stdio-server.sh"]
+      "command": "node",
+      "args": ["/full/path/to/AskMeMCP/dist/askme-server/main.js"]
     }
   }
 }

@@ -97,11 +97,7 @@ async function main() {
     );
     
     // Start the browser bridge HTTP server with specified port
-    const httpServer = startBrowserBridge(requestManager.getStorage(), port);
-    
-    // Log port information
-    console.error(`[ask-me-mcp] Browser bridge will start on port ${port}`);
-    console.error(`[ask-me-mcp] Web UI should connect to http://localhost:${port}`);
+    const httpServer = await startBrowserBridge(requestManager.getStorage(), port);
     
     // Start the MCP server with stdio transport
     await startMCPServer(server);

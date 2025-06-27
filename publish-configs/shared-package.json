@@ -1,0 +1,36 @@
+{
+  "name": "@ask-me-mcp/shared",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types for Ask-Me MCP",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "type": "commonjs",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "types",
+    "typescript"
+  ],
+  "author": "Your Name <your.email@example.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourusername/AskMeMCP.git",
+    "directory": "askme-shared"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/AskMeMCP/issues"
+  },
+  "homepage": "https://github.com/yourusername/AskMeMCP#readme",
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "files": [
+    "**/*.js",
+    "**/*.d.ts",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

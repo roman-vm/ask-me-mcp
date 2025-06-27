@@ -124,7 +124,3 @@ npx nx test askme-server
 npx nx lint askme-ui
 npx nx lint askme-server
 ```
-
-# INSTALLATION
-
-open `/Users/tl/Library/Application Support/Claude/claude_desktop_config.json`

@@ -9,6 +9,16 @@
             "date": 1749902880806,
             "name": "/Users/tl/hack/AskMeMCP/logs/mcp-puppeteer-2025-06-14.log",
             "hash": "3807d6cdac9b6685d51484150c1dc2700b4c8701727962142db1d149ed33e46d"
+        },
+        {
+            "date": 1750306380429,
+            "name": "/Users/tl/hack/AskMeMCP/logs/mcp-puppeteer-2025-06-19.log",
+            "hash": "262124e8ae057f2372402bd4b261dcfe12fb8bf59a194dfb3f44a73a408eb27c"
+        },
+        {
+            "date": 1751059226377,
+            "name": "/Users/tl/hack/AskMeMCP/logs/mcp-puppeteer-2025-06-27.log",
+            "hash": "78e4d5d118df6eaf15a96096fe59eff11d49f1412caa123c75876411fe3656a3"
         }
     ],
     "hashType": "sha256"

@@ -114,6 +114,23 @@ export class RequestHandlerPage {
   }
 
   /**
+   * Wait for waiting message to show connected status
+   * This addresses race conditions between header connection status and waiting message connection info
+   */
+  async waitForWaitingMessageConnected(timeout: number = 15000): Promise<void> {
+    // First ensure waiting message is visible
+    await expect(this.waitingMessage).toBeVisible();
+    
+    // Then wait for the connection info within the waiting message to show connected
+    const connectionInfo = this.waitingMessage.locator('.connection-info');
+    await expect(connectionInfo).toContainText('Connected to server', { timeout });
+    
+    // Verify the connected styling is applied
+    const connectedSpan = connectionInfo.locator('.status-text.connected');
+    await expect(connectedSpan).toBeVisible();
+  }
+
+  /**
    * Check if blueprint background is rendered
    */
   async hasBlueprintBackground(): Promise<boolean> {

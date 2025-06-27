@@ -78,14 +78,12 @@ test.describe('Basic Application Loading', () => {
     // Wait for connection
     await requestHandler.waitForConnection();
     
-    // Should show waiting message
-    await expect(requestHandler.waitingMessage).toBeVisible();
+    // Should show waiting message with proper content
     await expect(requestHandler.waitingMessage.locator('h2')).toContainText('Waiting for requests');
     
-    // Should show connection info
-    const connectionInfo = requestHandler.waitingMessage.locator('.connection-info');
-    await expect(connectionInfo).toBeVisible();
-    await expect(connectionInfo).toContainText('Connected to server');
+    // Wait specifically for the waiting message connection info to show connected status
+    // This fixes the race condition where header shows connected but waiting message hasn't updated yet
+    await requestHandler.waitForWaitingMessageConnected();
     
     logTestStep('Waiting message displayed correctly');
   });

@@ -99,6 +99,6 @@ npx nx lint askme-ui
 npx nx lint askme-server
 ```
 
-## License
+# INSTALLATION
 
-MIT
+open `/Users/tl/Library/Application Support/Claude/claude_desktop_config.json`

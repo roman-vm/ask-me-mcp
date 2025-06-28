@@ -1,5 +1,5 @@
 {
-  "name": "@ask-me-mcp/shared",
+  "name": "ask-me-mcp-shared",
   "version": "1.0.0",
   "description": "Shared TypeScript types for Ask-Me MCP",
   "main": "index.js",

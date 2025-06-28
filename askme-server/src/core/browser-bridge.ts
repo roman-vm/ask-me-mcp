@@ -75,14 +75,20 @@ function openBrowser(url: string): Promise<void> {
         return;
     }
     
-    console.error(`[browser-bridge] Attempting to open browser with: ${command}`);
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error(`[browser-bridge] Attempting to open browser with: ${command}`);
+    }
     
     exec(command, (error) => {
       if (error) {
-        console.error(`[browser-bridge] Failed to open browser: ${error.message}`);
+        if (process.env.ASK_ME_MCP_DEBUG) {
+          console.error(`[browser-bridge] Failed to open browser: ${error.message}`);
+        }
         reject(error);
       } else {
-        console.error(`[browser-bridge] Successfully opened browser`);
+        if (process.env.ASK_ME_MCP_DEBUG) {
+          console.error(`[browser-bridge] Successfully opened browser`);
+        }
         resolve();
       }
     });
@@ -101,7 +107,9 @@ export async function ensureUIAvailable(): Promise<string | null> {
   const uiUrl = `http://localhost:${actualPort}`;
   
   try {
-    console.error(`[browser-bridge] No UI connections detected, opening browser...`);
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error(`[browser-bridge] No UI connections detected, opening browser...`);
+    }
     await openBrowser(uiUrl);
     
     // Give the browser a moment to start and connect
@@ -145,11 +153,26 @@ export function notifyBrowser(message: any): void {
  * Get the path to the Angular build output directory
  */
 function getAngularBuildPath(): string {
-  // Navigate to the Angular build output directory
-  // From dist/askme-server/core to the project root, then to dist/askme-ui
-  const angularBuildPath = path.resolve(__dirname, '..', '..', 'askme-ui');
+  // Try multiple paths to find the Angular build
+  const possiblePaths = [
+    // When installed from npm (main.js is in root of package)
+    path.resolve(__dirname, 'askme-ui', 'browser'),
+    // When running from dist during development
+    path.resolve(__dirname, '..', '..', 'askme-ui', 'browser'),
+    // Legacy path without browser subdirectory
+    path.resolve(__dirname, 'askme-ui'),
+    path.resolve(__dirname, '..', '..', 'askme-ui')
+  ];
   
-  return angularBuildPath;
+  // Find the first path that contains index.html
+  for (const testPath of possiblePaths) {
+    if (fs.existsSync(path.join(testPath, 'index.html'))) {
+      return testPath;
+    }
+  }
+  
+  // Default to the first path if none found
+  return possiblePaths[0];
 }
 
 /**
@@ -195,10 +218,15 @@ function serveStaticFile(filePath: string, res: http.ServerResponse): void {
  */
 export async function startBrowserBridge(
   requestStorage: Map<string, any>,
-  port: number = 3000
+  port: number = 3000,
+  forceExactPort: boolean = false
 ): Promise<http.Server> {
-  // Find an available port
-  actualPort = await findAvailablePort(port);
+  // Either use exact port or find available port
+  if (forceExactPort) {
+    actualPort = port;
+  } else {
+    actualPort = await findAvailablePort(port);
+  }
   
   const server = http.createServer((req, res) => {
     // CORS headers
@@ -264,14 +292,16 @@ export async function startBrowserBridge(
   });
 
   server.listen(actualPort, () => {
-    console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
-    console.error(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
-    
-    // Check if Angular build exists
-    const angularBuildPath = getAngularBuildPath();
-    if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
-      console.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
-      console.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
+      console.error(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+      
+      // Check if Angular build exists
+      const angularBuildPath = getAngularBuildPath();
+      if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
+        console.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
+        console.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
+      }
     }
   });
 

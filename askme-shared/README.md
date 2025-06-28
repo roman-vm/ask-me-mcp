@@ -1,11 +1,35 @@
-# askme-shared
+# ask-me-mcp-shared
 
-This library was generated with [Nx](https://nx.dev).
+Shared TypeScript types for Ask-Me MCP server and client communication.
 
-## Building
+## Installation
 
-Run `nx build askme-shared` to build the library.
+```bash
+npm install ask-me-mcp-shared
+```
 
-## Running unit tests
+## Usage
 
-Run `nx test askme-shared` to execute the unit tests via [Jest](https://jestjs.io).
+```typescript
+import { 
+  HumanRequest, 
+  HumanResponse,
+  MultipleChoiceQuestion,
+  QueuedRequest 
+} from 'ask-me-mcp-shared';
+```
+
+## Available Types
+
+- `HumanRequest` - Base request from MCP client to human
+- `HumanResponse` - Base response structure
+- `MultipleChoiceResponse` - Response for multiple choice questions
+- `HypothesisChallengeResponse` - Response for hypothesis evaluations
+- `ChooseNextResponse` - Response for workflow decisions
+- `QueuedRequest` - Request with status tracking
+- `MessageType` - Server message type enum
+- `ServerMessage` - Server-to-client message wrapper
+
+## License
+
+MIT

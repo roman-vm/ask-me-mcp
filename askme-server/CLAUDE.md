@@ -11,7 +11,28 @@ The Ask-Me MCP server uses stdio transport for direct integration with Claude Co
 npx nx serve askme-server
 
 # Or run directly after building
-node dist/askme-server/askme-server/src/main.js
+node dist/askme-server/main.js
+
+# For npm package testing
+npx ask-me-mcp
+
+# With debug logging enabled
+ASK_ME_MCP_DEBUG=1 npx ask-me-mcp
+```
+
+### Port Behavior (Updated)
+
+The server now has two distinct port behaviors:
+
+1. **Auto-discovery (default)**: When no `--port` specified, finds available port starting from 3000
+2. **Fixed port**: When `--port` specified, uses exact port and fails if occupied
+
+```bash
+# Auto-discovery (flexible)
+npx ask-me-mcp
+
+# Fixed port (precise control)  
+npx ask-me-mcp --port 8080
 ```
 
 ### Modular Architecture (Restructured)
@@ -42,10 +63,12 @@ askme-server/src/
 - **Transport**: Uses `StdioServerTransport` for stdin/stdout communication
 - **MCP SDK**: Implements the Model Context Protocol using `@modelcontextprotocol/sdk`
 - **Request Management**: `RequestManager` class with Map-based storage for pending requests
-- **Browser Bridge**: Embedded minimal HTTP server on port 3000 for UI communication with automatic browser opening
+- **Browser Bridge**: Embedded minimal HTTP server with dynamic/fixed port allocation
+- **Static UI Serving**: Serves Angular UI directly from server (bundled in npm package)
 - **Tool Registration**: Centralized tool registration with clean separation of concerns
 - **Prompt Support**: MCP prompts for template-based human guidance and question generation
 - **Automatic UI**: Cross-platform browser opening when no UI is connected, with fallback instructions
+- **Debug Logging**: All console output conditional on `ASK_ME_MCP_DEBUG` environment variable
 
 #### Benefits of Modular Structure:
 - Each tool is in its own file for easier maintenance
@@ -64,16 +87,27 @@ The stdio server includes a minimal HTTP server for browser UI communication:
   - Includes heartbeat every 30 seconds
   - Used to detect UI connection status for automatic browser opening
 - **POST /mcp/response**: Receives human responses from the UI
+- **GET /**: Serves Angular UI (index.html and static assets)
+- **GET /any-route**: Angular SPA routing (serves index.html for client-side routing)
+
+### Static File Serving (New Feature)
+
+The server now serves the Angular UI statically:
+
+- **Angular Build Path**: Automatically detects `dist/askme-ui/browser/` in various deployment scenarios
+- **SPA Routing**: Serves `index.html` for unmatched routes (Angular routing)
+- **MIME Types**: Proper content-type headers for .js, .css, .html, .png, etc.
+- **Bundled in npm**: Angular build is included in the published npm package
 
 ### Automatic Browser Opening Feature
 
 When the server receives a request from an MCP client and detects no UI is running:
 
 1. **UI Detection**: Checks `sseConnections.size` to determine if browser UI is connected
-2. **Cross-Platform Opening**: Uses platform-specific commands:
-   - **macOS**: `open "http://localhost:4200"`
-   - **Windows**: `start "" "http://localhost:4200"`
-   - **Linux**: `xdg-open "http://localhost:4200"`
+2. **Cross-Platform Opening**: Uses platform-specific commands with dynamic port:
+   - **macOS**: `open "http://localhost:{actualPort}"`
+   - **Windows**: `start "" "http://localhost:{actualPort}"`
+   - **Linux**: `xdg-open "http://localhost:{actualPort}"`
 3. **Fallback Instructions**: If browser opening fails, returns detailed manual setup instructions
 4. **Integration**: All tools call `ensureUIAvailable()` before processing requests
 

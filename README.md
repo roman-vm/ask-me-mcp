@@ -13,38 +13,128 @@ AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to 
 
 ## Installation
 
-### Option 1: Install from npm (Recommended)
+### Option 1: Using npx (No Installation Required)
+
+You can run Ask-Me MCP directly using npx without installing it globally:
 
 ```bash
-npm install -g @ask-me-mcp/server
+npx ask-me-mcp
 ```
 
-Then configure Claude Code:
+Note: The first time you run this, npx will ask for confirmation to install the package temporarily. To skip this confirmation, use:
+
+```bash
+npx --yes ask-me-mcp
+```
+
+### Option 2: Global Installation
+
+```bash
+npm install -g ask-me-mcp
+ask-me-mcp
+```
+
+## Configuration for Different Clients
+
+### Claude Desktop App
+
+Add to your Claude configuration file:
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+- **Linux**: `~/.config/Claude/claude_desktop_config.json`
 
 ```json
 {
   "mcpServers": {
     "ask-me": {
-      "command": "ask-me-mcp"
+      "command": "npx",
+      "args": ["--yes", "ask-me-mcp"]
     }
   }
 }
 ```
 
-Or with a custom port:
+### Claude Code
+
+Using the CLI:
+```bash
+claude mcp add askme -- npx -y ask-me-mcp
+```
+
+Or manually add to your Claude Code configuration:
+- **macOS**: `~/Library/Application Support/Claude/claude_code_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_code_config.json`
+- **Linux**: `~/.config/Claude/claude_code_config.json`
 
 ```json
 {
   "mcpServers": {
     "ask-me": {
-      "command": "ask-me-mcp",
-      "args": ["--port", "8080"]
+      "command": "npx",
+      "args": ["--yes", "ask-me-mcp"]
     }
   }
 }
 ```
 
-### Option 2: Build from Source
+### Cursor
+
+Add to your Cursor settings (in `.cursor/mcp_settings.json` in your project root):
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "npx",
+      "args": ["--yes", "ask-me-mcp"]
+    }
+  }
+}
+```
+
+### VS Code with Continue or Similar Extensions
+
+For VS Code extensions that support MCP, add to your extension's configuration:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "npx",
+      "args": ["--yes", "ask-me-mcp"]
+    }
+  }
+}
+```
+
+### Port Configuration
+
+The server has two port behaviors:
+
+1. **Auto-discovery (default)**: Finds available port starting from 3000
+   ```bash
+   npx --yes ask-me-mcp
+   ```
+
+2. **Fixed port**: Uses exact port specified with `--port` (fails if port is in use)
+   ```bash
+   npx --yes ask-me-mcp --port 8080
+   ```
+
+For Claude Code configuration with fixed port:
+
+```json
+{
+  "mcpServers": {
+    "ask-me": {
+      "command": "npx",
+      "args": ["--yes", "ask-me-mcp", "--port", "8080"]
+    }
+  }
+}
+```
+
+### Option 3: Build from Source
 
 ```bash
 # Clone the repository
@@ -124,3 +214,39 @@ npx nx test askme-server
 npx nx lint askme-ui
 npx nx lint askme-server
 ```
+
+## Troubleshooting
+
+### Connection Issues with Claude Code
+
+If you see "Connection failed" errors:
+
+1. **Enable Debug Mode**: Run with debug logging to see what's happening:
+   ```bash
+   ASK_ME_MCP_DEBUG=1 claude --debug
+   ```
+
+2. **Check the Server**: Test if the server runs correctly:
+   ```bash
+   npx --yes ask-me-mcp --help
+   ```
+
+3. **Port Conflicts**: If port 3000 is in use, specify a different port:
+   ```bash
+   claude mcp add ask-me npx --yes ask-me-mcp --port 8080
+   ```
+
+4. **Manual Test**: Run the server directly to see any errors:
+   ```bash
+   npx --yes ask-me-mcp
+   ```
+
+### Common Issues
+
+- **First Time Confirmation**: The first run of `npx ask-me-mcp` may ask for confirmation. Use `npx --yes` to skip this.
+- **Port Already in Use**: The server automatically finds an available port, but you can specify one with `--port`
+- **Browser Not Opening**: If the browser doesn't open automatically, manually navigate to the port shown in debug logs
+
+## License
+
+MIT

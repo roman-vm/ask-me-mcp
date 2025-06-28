@@ -14,7 +14,6 @@
       "mcp__puppeteer__puppeteer_navigate",
       "mcp__puppeteer__puppeteer_connect_active_tab",
       "Bash(node:*)",
-      "Bash(rm:*)",
       "WebFetch(domain:raw.githubusercontent.com)",
       "Bash(mkdir:*)",
       "Bash(npx nx show project:*)",
@@ -29,7 +28,8 @@
       "Bash(npx nx run:*)",
       "Bash(sed:*)",
       "Bash(npx playwright test:*)",
-      "Bash(cp:*)"
+      "Bash(cp:*)",
+      "Bash(ls:*)"
     ],
     "deny": []
   }

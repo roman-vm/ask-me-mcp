@@ -92,6 +92,10 @@ npx nx serve askme-server  # stdio MCP server (for Claude Code)
 # Build for production
 npx nx build askme-ui
 npx nx build askme-server
+
+# Local installation testing (creates dist/install with bundled package)
+npm run install:local
+cd dist/install && npx ask-me-mcp
 ```
 
 ### Testing
@@ -183,7 +187,48 @@ npx nx affected:lint
 - Add examples to the TSDoc 
 - If necessary, add Mermaid diagrams to provide visual explanations of complex code structures or workflows
 
+## Publishing to npm
+
+### Package Configuration
+- **Published Package**: `ask-me-mcp` (single package, no separate types package)
+- **Package Structure**: Self-contained server with bundled Angular UI and TypeScript types
+- **Binary Command**: `ask-me-mcp` (global command after installation)
+
+### Publishing Process
+```bash
+# Build everything
+npm run build
+
+# Prepare package (copies UI bundle and package.json config)
+npm run prepublish:public
+
+# Publish to npm (remember to bump version first)
+npm run publish:public
+```
+
+### Version Management
+- Edit `publish-configs/server-package.json` to bump version before publishing
+- Current published version structure: `1.0.x`
+
+### Local Testing
+```bash
+# Test exact npm package locally
+npm run install:local
+cd dist/install && npx ask-me-mcp
+```
+
 ## Known Issues and Solutions
+
+### MCP stdio Protocol Issues
+- **Problem**: Console.error messages during startup interfere with stdio MCP protocol
+- **Solution**: All logging is now wrapped with `if (process.env.ASK_ME_MCP_DEBUG)` checks
+- **Debug Mode**: Set `ASK_ME_MCP_DEBUG=1` to enable verbose logging for troubleshooting
+
+### Claude Code Connection Issues
+- **Symptoms**: "Connection closed" errors, MCP error -32000
+- **Cause**: Server logging to stderr during startup confuses MCP stdio protocol
+- **Fix**: Implemented in v1.0.1 - logging only shows in debug mode
+- **CLI Command**: `claude mcp add ask-me npx --yes ask-me-mcp`
 
 ### TypeScript Import Resolution
 - When importing from `@ask-me-mcp/askme-shared` in the server, the build may fail with "Cannot find module" error

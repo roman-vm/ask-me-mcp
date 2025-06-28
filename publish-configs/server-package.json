@@ -1,6 +1,6 @@
 {
-  "name": "@ask-me-mcp/server",
-  "version": "1.0.0",
+  "name": "ask-me-mcp",
+  "version": "1.0.1",
   "description": "Ask-Me MCP Server - Human-in-the-Loop Model Context Protocol Server",
   "main": "main.js",
   "type": "commonjs",
@@ -39,7 +39,8 @@
   },
   "files": [
     "**/*.js",
-    "README.md"
+    "README.md",
+    "askme-ui/**/*"
   ],
   "publishConfig": {
     "access": "public"

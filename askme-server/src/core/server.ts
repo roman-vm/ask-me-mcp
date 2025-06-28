@@ -163,25 +163,34 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
  * Start the MCP server with stdio transport
  */
 export async function startMCPServer(server: Server): Promise<void> {
-  console.error('[ask-me-mcp] Starting stdio MCP server...');
-  console.error('[ask-me-mcp] Process ID:', process.pid);
-  console.error('[ask-me-mcp] Node version:', process.version);
-  console.error('[ask-me-mcp] Available capabilities: tools, prompts');
+  // Only log if debug mode is enabled
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('[ask-me-mcp] Starting stdio MCP server...');
+    console.error('[ask-me-mcp] Process ID:', process.pid);
+    console.error('[ask-me-mcp] Node version:', process.version);
+    console.error('[ask-me-mcp] Available capabilities: tools, prompts');
+  }
   
   const transport = new StdioServerTransport();
   
   // Add transport event handlers for debugging
   transport.onclose = () => {
-    console.error('[ask-me-mcp] Transport closed');
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('[ask-me-mcp] Transport closed');
+    }
   };
   
   transport.onerror = (error) => {
-    console.error('[ask-me-mcp] Transport error:', error);
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('[ask-me-mcp] Transport error:', error);
+    }
   };
   
   await server.connect(transport);
   
-  console.error('[ask-me-mcp] Server ready for connections');
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('[ask-me-mcp] Server ready for connections');
+  }
 }
 
 /**

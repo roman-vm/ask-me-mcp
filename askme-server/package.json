@@ -33,8 +33,7 @@
   },
   "homepage": "https://github.com/yourusername/AskMeMCP#readme",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.3",
-    "@ask-me-mcp/shared": "^1.0.0"
+    "@modelcontextprotocol/sdk": "^1.12.3"
   },
   "peerDependencies": {
     "node": ">=18.0.0"

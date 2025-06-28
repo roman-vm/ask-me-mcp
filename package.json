@@ -4,13 +4,13 @@
   "description": "Ask-Me MCP - Human-in-the-Loop Model Context Protocol Server",
   "license": "MIT",
   "author": "Thomas Landgraf <tl@digital-dividend.de>",
-  "homepage": "https://github.com/yourusername/AskMeMCP#readme",
+  "homepage": "https://github.com/thlandgraf/askme-mcp#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yourusername/AskMeMCP.git"
+    "url": "git+https://github.com/thlandgraf/askme-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/yourusername/AskMeMCP/issues"
+    "url": "https://github.com/thlandgraf/askme-mcp/issues"
   },
   "keywords": [
     "mcp",
@@ -31,11 +31,15 @@
     "test": "nx run-many --target=test --all",
     "lint": "nx run-many --target=lint --all",
     "prepare": "npm run build",
-    "prepublish:server": "cp publish-configs/server-package.json dist/askme-server/package.json && cp askme-server/README.md dist/askme-server/",
+    "prepublish:server": "cp publish-configs/server-package.json dist/askme-server/package.json && cp askme-server/README.md dist/askme-server/ && cp -r dist/askme-ui dist/askme-server/",
     "publish:server": "npm run prepublish:server && cd dist/askme-server && npm publish",
     "prepublish:shared": "cp publish-configs/shared-package.json dist/askme-shared/package.json && cp askme-shared/README.md dist/askme-shared/",
     "publish:shared": "npm run prepublish:shared && cd dist/askme-shared && npm publish",
-    "publish:all": "npm run publish:shared && npm run publish:server"
+    "publish:all": "npm run publish:shared && npm run publish:server",
+    "install:local": "npm run build && npm run prepublish:server && npm run install:local:setup",
+    "install:local:setup": "mkdir -p dist/install && cd dist/install && npm init -y && npm install ../askme-server && echo '\n✅ Local installation ready!\nRun: cd dist/install && npx ask-me-mcp'",
+    "prepublish:public": "npm run build && npm run prepublish:server",
+    "publish:public": "npm run prepublish:public && echo '📦 Publishing ask-me-mcp to npm...' && cd dist/askme-server && npm publish --access public && echo '✅ Published successfully!'"
   },
   "private": true,
   "workspaces": [

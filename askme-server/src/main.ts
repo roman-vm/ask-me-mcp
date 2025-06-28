@@ -15,10 +15,11 @@ import { startBrowserBridge } from './core/browser-bridge.js';
 /**
  * Parse command line arguments
  */
-function parseArgs(): { port: number; help: boolean } {
+function parseArgs(): { port: number; help: boolean; portSpecified: boolean } {
   const args = process.argv.slice(2);
   let port = 3000; // Default port
   let help = false;
+  let portSpecified = false;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -34,6 +35,7 @@ function parseArgs(): { port: number; help: boolean } {
         console.error('[ask-me-mcp] Error: Port must be between 1 and 65535');
         process.exit(1);
       }
+      portSpecified = true;
       i++; // Skip the next argument since it's the port value
     } else if (arg === '--help' || arg === '-h') {
       help = true;
@@ -44,7 +46,7 @@ function parseArgs(): { port: number; help: boolean } {
     }
   }
 
-  return { port, help };
+  return { port, help, portSpecified };
 }
 
 /**
@@ -58,12 +60,14 @@ Usage: node main.js [options]
 
 Options:
   --port, -p <number>    Port for the browser bridge HTTP server (default: 3000)
+                         If not specified, auto-discovers available port starting from 3000
+                         If specified, uses exact port (will fail if port is in use)
   --help, -h             Show this help message
 
 Examples:
-  node main.js                    # Use default port 3000
-  node main.js --port 4711        # Use port 4711
-  node main.js -p 8080            # Use port 8080
+  node main.js                    # Auto-discover port starting from 3000
+  node main.js --port 4711        # Use exact port 4711
+  node main.js -p 8080            # Use exact port 8080
 
 The server uses stdio transport for MCP communication and starts an HTTP server
 for browser UI communication on the specified port.
@@ -76,7 +80,7 @@ for browser UI communication on the specified port.
 async function main() {
   try {
     // Parse command line arguments
-    const { port, help } = parseArgs();
+    const { port, help, portSpecified } = parseArgs();
     
     if (help) {
       showHelp();
@@ -97,7 +101,7 @@ async function main() {
     );
     
     // Start the browser bridge HTTP server with specified port
-    const httpServer = await startBrowserBridge(requestManager.getStorage(), port);
+    const httpServer = await startBrowserBridge(requestManager.getStorage(), port, portSpecified);
     
     // Start the MCP server with stdio transport
     await startMCPServer(server);

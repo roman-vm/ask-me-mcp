@@ -1,6 +1,6 @@
 {
   "name": "ask-me-mcp",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Ask-Me MCP - Human-in-the-Loop Model Context Protocol Server",
   "license": "MIT",
   "author": "Thomas Landgraf <tl@digital-dividend.de>",
@@ -47,7 +47,7 @@
     "test:e2e:server": "nx e2e askme-server-e2e",
     "lint": "nx run-many --target=lint --all",
     "prepare": "npm run build",
-    "prepublish:server": "cp publish-configs/server-package.json dist/askme-server/package.json && cp askme-server/README.md dist/askme-server/ && cp -r dist/askme-ui dist/askme-server/",
+    "prepublish:server": "cp publish-configs/server-package.json dist/askme-server/package.json && cp README.md dist/askme-server/ && cp -r dist/askme-ui dist/askme-server/",
     "publish:server": "npm run prepublish:server && cd dist/askme-server && npm publish",
     "prepublish:shared": "cp publish-configs/shared-package.json dist/askme-shared/package.json && cp askme-shared/README.md dist/askme-shared/",
     "publish:shared": "npm run prepublish:shared && cd dist/askme-shared && npm publish",
@@ -55,7 +55,11 @@
     "install:local": "npm run build && npm run prepublish:server && npm run install:local:setup",
     "install:local:setup": "mkdir -p dist/install && cd dist/install && npm init -y && npm install ../askme-server && echo '\n✅ Local installation ready!\nRun: cd dist/install && npx ask-me-mcp'",
     "prepublish:public": "npm run build && npm run prepublish:server",
-    "publish:public": "npm run prepublish:public && echo '📦 Publishing ask-me-mcp to npm...' && cd dist/askme-server && npm publish --access public && echo '✅ Published successfully!'"
+    "publish:public": "npm run prepublish:public && echo '📦 Publishing ask-me-mcp to npm...' && cd dist/askme-server && npm publish --access public && echo '✅ Published successfully!'",
+    "debug:ask-one-question": "npx nx debug:ask-one-question askme-debug-tools",
+    "debug:ask-multiple-choice": "npx nx debug:ask-multiple-choice askme-debug-tools",
+    "debug:challenge-hypothesis": "npx nx debug:challenge-hypothesis askme-debug-tools",
+    "debug:choose-next": "npx nx debug:choose-next askme-debug-tools"
   },
   "private": true,
   "workspaces": [

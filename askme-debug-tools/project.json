@@ -1,0 +1,101 @@
+{
+  "name": "askme-debug-tools",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "askme-debug-tools/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "platform": "node",
+        "outputPath": "dist/askme-debug-tools",
+        "format": ["cjs"],
+        "bundle": false,
+        "main": "askme-debug-tools/src/main.ts",
+        "tsConfig": "askme-debug-tools/tsconfig.app.json",
+        "assets": ["askme-debug-tools/src/assets"],
+        "generatePackageJson": true,
+        "esbuildOptions": {
+          "sourcemap": true,
+          "outExtension": {
+            ".js": ".js"
+          }
+        }
+      },
+      "configurations": {
+        "development": {},
+        "production": {
+          "esbuildOptions": {
+            "sourcemap": false,
+            "outExtension": {
+              ".js": ".js"
+            }
+          }
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-debug-tools:build",
+        "runBuildTargetDependencies": false,
+        "args": []
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "askme-debug-tools:build:development"
+        },
+        "production": {
+          "buildTarget": "askme-debug-tools:build:production"
+        }
+      }
+    },
+    "debug:ask-one-question": {
+      "executor": "@nx/js:node",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-debug-tools:build",
+        "runBuildTargetDependencies": false,
+        "args": ["ask-one-question"]
+      }
+    },
+    "debug:ask-multiple-choice": {
+      "executor": "@nx/js:node", 
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-debug-tools:build",
+        "runBuildTargetDependencies": false,
+        "args": ["ask-multiple-choice"]
+      }
+    },
+    "debug:challenge-hypothesis": {
+      "executor": "@nx/js:node",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-debug-tools:build",
+        "runBuildTargetDependencies": false,
+        "args": ["challenge-hypothesis"]
+      }
+    },
+    "debug:choose-next": {
+      "executor": "@nx/js:node",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "askme-debug-tools:build",
+        "runBuildTargetDependencies": false,
+        "args": ["choose-next"]
+      }
+    },
+    "test": {
+      "options": {
+        "passWithNoTests": true
+      }
+    }
+  }
+}

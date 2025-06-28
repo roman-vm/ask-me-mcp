@@ -35,7 +35,9 @@
       "Bash(npm run test:e2e:*)",
       "mcp__askme__choose-next",
       "Bash(npm run test:ui:*)",
-      "Bash(npm run build:ui:*)"
+      "Bash(npm run build:ui:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run prepublish:public:*)"
     ],
     "deny": []
   }

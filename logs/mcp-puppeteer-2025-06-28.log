@@ -17,3 +17,6 @@
 {"level":"info","message":"MCP server started successfully","service":"mcp-puppeteer","timestamp":"2025-06-28 10:33:26.992"}
 {"level":"info","message":"Starting MCP server","service":"mcp-puppeteer","timestamp":"2025-06-28 11:07:09.944"}
 {"level":"info","message":"MCP server started successfully","service":"mcp-puppeteer","timestamp":"2025-06-28 11:07:09.945"}
+{"level":"info","message":"Starting MCP server","service":"mcp-puppeteer","timestamp":"2025-06-28 15:15:10.316"}
+{"level":"info","message":"MCP server started successfully","service":"mcp-puppeteer","timestamp":"2025-06-28 15:15:10.317"}
+{"level":"info","message":"Puppeteer MCP Server closing","service":"mcp-puppeteer","timestamp":"2025-06-28 15:17:03.556"}

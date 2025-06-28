@@ -79,12 +79,14 @@ export async function handleAskOneQuestion(
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-  console.error(`[ask-one-question] New request: ${requestId}`);
-  console.error(`[ask-one-question] Question: ${question}`);
-  if (options) {
-    console.error(`[ask-one-question] Options: ${options.join(', ')}`);
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error(`[ask-one-question] New request: ${requestId}`);
+    console.error(`[ask-one-question] Question: ${question}`);
+    if (options) {
+      console.error(`[ask-one-question] Options: ${options.join(', ')}`);
+    }
+    console.error(`[ask-one-question] Please respond at http://localhost:4200`);
   }
-  console.error(`[ask-one-question] Please respond at http://localhost:4200`);
 
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
@@ -92,7 +94,9 @@ export async function handleAskOneQuestion(
     
     // Set up abort listener for client-side cancellation
     const abortListener = () => {
-      console.error(`[ask-one-question] Request ${requestId} was cancelled by client`);
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error(`[ask-one-question] Request ${requestId} was cancelled by client`);
+      }
       
       // Clean up pending request
       if (requestStorage.has(requestId)) {

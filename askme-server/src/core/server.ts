@@ -51,7 +51,20 @@ export interface ServerConfig {
 /**
  * Create and configure the MCP server
  */
-export function createMCPServer(config: ServerConfig, requestManager: RequestManager): Server {
+export function createMCPServer(config: ServerConfig, requestManager: RequestManager, exitAfterCommand: boolean = false): Server {
+  
+  // Helper function to handle exit after command
+  const handleExitAfterCommand = () => {
+    if (exitAfterCommand) {
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error('[ask-me-mcp] Exit after command flag set, shutting down...');
+      }
+      // Use setTimeout to allow the response to be sent before exiting
+      setTimeout(() => {
+        process.exit(0);
+      }, 100);
+    }
+  };
   const server = new Server(
     {
       name: config.name,
@@ -72,24 +85,28 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
 
   // Register the list tools handler
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return {
+    const result = {
       tools: ALL_TOOLS.map(tool => ({
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
       })),
     };
+    handleExitAfterCommand();
+    return result;
   });
 
   // Register the list prompts handler
   server.setRequestHandler(ListPromptsRequestSchema, async () => {
-    return {
+    const result = {
       prompts: ALL_PROMPTS.map(prompt => ({
         name: prompt.name,
         description: prompt.description,
         arguments: prompt.arguments,
       })),
     };
+    handleExitAfterCommand();
+    return result;
   });
 
   // Register the get prompt handler
@@ -103,9 +120,13 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
     }
     
     try {
-      return await generator(args as any);
+      const result = await generator(args as any);
+      handleExitAfterCommand();
+      return result;
     } catch (error) {
-      console.error(`[ask-me-mcp] Error generating prompt ${promptName}:`, error);
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error(`[ask-me-mcp] Error generating prompt ${promptName}:`, error);
+      }
       throw new McpError(
         ErrorCode.InternalError, 
         `Failed to generate prompt: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -118,42 +139,53 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
     const toolName = request.params.name;
     const args = request.params.arguments as Record<string, unknown>;
     
+    let result;
+    
     switch (toolName) {
       case 'ask-one-question':
-        return await handleAskOneQuestion(
+        result = await handleAskOneQuestion(
           args as unknown as AskOneQuestionArgs,
           requestManager.getStorage(),
           notifyBrowser,
           extra
         );
+        break;
         
       case 'ask-multiple-choice':
-        return await handleAskMultipleChoice(
+        result = await handleAskMultipleChoice(
           args as unknown as AskMultipleChoiceArgs,
           requestManager.getStorage(),
           notifyBrowser,
           extra
         );
+        break;
         
       case 'challenge-hypothesis':
-        return await handleChallengeHypothesis(
+        result = await handleChallengeHypothesis(
           args as unknown as ChallengeHypothesisArgs,
           requestManager.getStorage(),
           notifyBrowser,
           extra
         );
+        break;
         
       case 'choose-next':
-        return await handleChooseNext(
+        result = await handleChooseNext(
           args as unknown as ChooseNextArgs,
           requestManager.getStorage(),
           notifyBrowser,
           extra
         );
+        break;
         
       default:
         throw new McpError(ErrorCode.InvalidRequest, `Unknown tool: ${toolName}`);
     }
+    
+    // Exit after command if flag is set (debug mode)
+    handleExitAfterCommand();
+    
+    return result;
   });
 
   return server;
@@ -198,7 +230,9 @@ export async function startMCPServer(server: Server): Promise<void> {
  */
 export function setupGracefulShutdown(server: Server, httpServer: any): void {
   const shutdown = async (signal: string) => {
-    console.error(`[ask-me-mcp] Received ${signal}, shutting down...`);
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error(`[ask-me-mcp] Received ${signal}, shutting down...`);
+    }
     httpServer.close();
     await server.close();
     process.exit(0);

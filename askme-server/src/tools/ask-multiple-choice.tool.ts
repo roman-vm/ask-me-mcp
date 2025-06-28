@@ -100,19 +100,23 @@ export async function handleAskMultipleChoice(
     })),
   }));
 
-  console.error(`[ask-multiple-choice] New request: ${requestId}`);
-  console.error(`[ask-multiple-choice] Questions: ${questions.length}`);
-  questions.forEach((q, i) => {
-    console.error(`[ask-multiple-choice] Q${i + 1}: ${q.text}`);
-    console.error(`[ask-multiple-choice] Options: ${q.options.join(', ')}`);
-  });
-  console.error(`[ask-multiple-choice] Please respond at http://localhost:4200`);
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error(`[ask-multiple-choice] New request: ${requestId}`);
+    console.error(`[ask-multiple-choice] Questions: ${questions.length}`);
+    questions.forEach((q, i) => {
+      console.error(`[ask-multiple-choice] Q${i + 1}: ${q.text}`);
+      console.error(`[ask-multiple-choice] Options: ${q.options.join(', ')}`);
+    });
+    console.error(`[ask-multiple-choice] Please respond at http://localhost:4200`);
+  }
 
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
     // Set up abort listener for client-side cancellation
     const abortListener = () => {
-      console.error(`[ask-multiple-choice] Request ${requestId} was cancelled by client`);
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error(`[ask-multiple-choice] Request ${requestId} was cancelled by client`);
+      }
       
       // Clean up pending request
       if (requestStorage.has(requestId)) {

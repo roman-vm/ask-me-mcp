@@ -96,7 +96,9 @@ export async function handleChooseNext(
   notifyBrowser: (message: any) => void,
   extra?: { signal?: AbortSignal }
 ): Promise<any> {
-  console.log('ChooseNext: Handling choose-next request:', args);
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('ChooseNext: Handling choose-next request:', args);
+  }
 
   // Check if request was already cancelled before we start
   if (extra?.signal?.aborted) {
@@ -169,12 +171,16 @@ export async function handleChooseNext(
     }))
   };
 
-  console.log('ChooseNext: Created challenge:', challenge);
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('ChooseNext: Created challenge:', challenge);
+  }
 
   return new Promise((resolve, reject) => {
     // Set up abort detection
     const abortListener = () => {
-      console.log('ChooseNext: Request was aborted by client');
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error('ChooseNext: Request was aborted by client');
+      }
       
       // Clean up
       requestStorage.delete(requestId);
@@ -196,7 +202,9 @@ export async function handleChooseNext(
     // Set up timeout (5 minutes)
     const timeoutMs = 5 * 60 * 1000;
     const timeoutId = setTimeout(() => {
-      console.log('ChooseNext: Request timed out after 5 minutes');
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error('ChooseNext: Request timed out after 5 minutes');
+      }
       
       // Clean up
       requestStorage.delete(requestId);
@@ -217,7 +225,9 @@ export async function handleChooseNext(
       type: 'choose-next',
       challenge,
       resolve: (response: any) => {
-        console.log('ChooseNext: Received response:', response);
+        if (process.env.ASK_ME_MCP_DEBUG) {
+          console.error('ChooseNext: Received response:', response);
+        }
         
         // Clean up
         clearTimeout(timeoutId);
@@ -294,7 +304,9 @@ export async function handleChooseNext(
     });
 
     // Send request to browser UI
-    console.log('ChooseNext: Sending request to browser UI');
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('ChooseNext: Sending request to browser UI');
+    }
     notifyBrowser({
       type: 'new_request',
       data: {

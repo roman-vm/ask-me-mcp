@@ -10,5 +10,5 @@ if [ ! -f "$SERVER_PATH" ]; then
     exit 1
 fi
 
-# Run the server
-exec node "$SERVER_PATH"
+# Run the server with all passed arguments
+exec node "$SERVER_PATH" "$@"

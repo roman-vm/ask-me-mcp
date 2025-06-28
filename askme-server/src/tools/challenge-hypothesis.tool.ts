@@ -126,22 +126,26 @@ export async function handleChallengeHypothesis(
     })),
   };
 
-  console.error(`[challenge-hypothesis] New request: ${requestId}`);
-  console.error(`[challenge-hypothesis] Challenge: "${title}"`);
-  if (description) {
-    console.error(`[challenge-hypothesis] Description: ${description}`);
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error(`[challenge-hypothesis] New request: ${requestId}`);
+    console.error(`[challenge-hypothesis] Challenge: "${title}"`);
+    if (description) {
+      console.error(`[challenge-hypothesis] Description: ${description}`);
+    }
+    console.error(`[challenge-hypothesis] Hypotheses: ${hypotheses.length}`);
+    hypotheses.forEach((h, i) => {
+      console.error(`[challenge-hypothesis] H${i + 1}: ${h}`);
+    });
+    console.error(`[challenge-hypothesis] Please respond at http://localhost:4200`);
   }
-  console.error(`[challenge-hypothesis] Hypotheses: ${hypotheses.length}`);
-  hypotheses.forEach((h, i) => {
-    console.error(`[challenge-hypothesis] H${i + 1}: ${h}`);
-  });
-  console.error(`[challenge-hypothesis] Please respond at http://localhost:4200`);
 
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
     // Set up abort listener for client-side cancellation
     const abortListener = () => {
-      console.error(`[challenge-hypothesis] Request ${requestId} was cancelled by client`);
+      if (process.env.ASK_ME_MCP_DEBUG) {
+        console.error(`[challenge-hypothesis] Request ${requestId} was cancelled by client`);
+      }
       
       // Clean up pending request
       if (requestStorage.has(requestId)) {

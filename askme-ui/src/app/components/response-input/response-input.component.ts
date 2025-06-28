@@ -7,7 +7,7 @@ import { FormsModule } from '@angular/forms';
  * 
  * @remarks
  * This component provides a form for humans to enter their
- * response to an MCP request. It includes quick response
+ * response to an MCP request. It includes tool redirect
  * buttons and a text input for custom responses.
  * 
  * @example
@@ -46,35 +46,6 @@ import { FormsModule } from '@angular/forms';
         </button>
       </div>
       
-      <div class="quick-responses" role="group" aria-label="Quick Response Options">
-        <button 
-          type="button" 
-          class="quick-btn approve"
-          (click)="submitQuickResponse('approve')"
-          [disabled]="isSubmitting"
-          aria-label="Approve this request">
-          <span class="icon" aria-hidden="true">✓</span>
-          Approve
-        </button>
-        <button 
-          type="button" 
-          class="quick-btn reject"
-          (click)="submitQuickResponse('reject')"
-          [disabled]="isSubmitting"
-          aria-label="Reject this request">
-          <span class="icon" aria-hidden="true">✗</span>
-          Reject
-        </button>
-        <button 
-          type="button" 
-          class="quick-btn more-info"
-          (click)="submitQuickResponse('more-info')"
-          [disabled]="isSubmitting"
-          aria-label="Request more information">
-          <span class="icon" aria-hidden="true">?</span>
-          Need More Info
-        </button>
-      </div>
 
       <div class="custom-response" role="group" aria-label="Custom Response Form">
         <form (ngSubmit)="submitCustomResponse()" role="form">
@@ -200,72 +171,6 @@ import { FormsModule } from '@angular/forms';
       transform: none;
     }
 
-    .quick-responses {
-      display: flex;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .quick-btn {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.75rem 1rem;
-      border: 2px solid transparent;
-      border-radius: 6px;
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      background: var(--btn-bg, #f5f5f5);
-      color: var(--text-primary, #333);
-    }
-
-    .quick-btn:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-
-    .quick-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .quick-btn.approve {
-      border-color: var(--success-color, #28a745);
-      color: var(--success-color, #28a745);
-    }
-
-    .quick-btn.approve:hover:not(:disabled) {
-      background: var(--success-color, #28a745);
-      color: white;
-    }
-
-    .quick-btn.reject {
-      border-color: var(--danger-color, #dc3545);
-      color: var(--danger-color, #dc3545);
-    }
-
-    .quick-btn.reject:hover:not(:disabled) {
-      background: var(--danger-color, #dc3545);
-      color: white;
-    }
-
-    .quick-btn.more-info {
-      border-color: var(--warning-color, #ffc107);
-      color: var(--warning-color-dark, #856404);
-    }
-
-    .quick-btn.more-info:hover:not(:disabled) {
-      background: var(--warning-color, #ffc107);
-      color: var(--warning-color-dark, #856404);
-    }
-
-    .quick-btn .icon {
-      font-size: 1.125rem;
-    }
 
     .custom-response form {
       display: flex;
@@ -402,14 +307,6 @@ import { FormsModule } from '@angular/forms';
     }
 
     @media (max-width: 480px) {
-      .quick-responses {
-        flex-direction: column;
-      }
-
-      .quick-btn {
-        width: 100%;
-      }
-      
       .top-bail-out-buttons {
         flex-direction: column;
         gap: 0.75rem;
@@ -434,15 +331,6 @@ export class ResponseInputComponent {
   customResponse = '';
   isSubmitting = false;
 
-  submitQuickResponse(type: 'approve' | 'reject' | 'more-info') {
-    const responses = {
-      'approve': 'Approved',
-      'reject': 'Rejected',
-      'more-info': 'I need more information to make a decision'
-    };
-
-    this.submitResponse(responses[type]);
-  }
 
   submitCustomResponse() {
     if (this.customResponse.trim() && this.customResponse.length <= 1000) {

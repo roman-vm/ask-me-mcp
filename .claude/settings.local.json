@@ -29,7 +29,13 @@
       "Bash(sed:*)",
       "Bash(npx playwright test:*)",
       "Bash(cp:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(npm run test:e2e:server:*)",
+      "Bash(npm run test:e2e:ui-headless:*)",
+      "Bash(npm run test:e2e:*)",
+      "mcp__askme__choose-next",
+      "Bash(npm run test:ui:*)",
+      "Bash(npm run build:ui:*)"
     ],
     "deny": []
   }

@@ -28,7 +28,7 @@
      - Falls back to plain text for non-markdown questions
 
 3. **ResponseInputComponent** (`components/response-input/response-input.component.ts`)
-   - Form component with quick response buttons
+   - Form component with tool redirect buttons for switching question formats
    - Custom response textarea with character limit (1000)
    - Ctrl/Cmd+Enter to submit
    - **Completion Status Feature**: Icon buttons for client guidance positioned between "Clear" and "Submit"

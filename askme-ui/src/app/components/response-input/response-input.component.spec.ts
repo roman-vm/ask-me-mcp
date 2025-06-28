@@ -21,40 +21,6 @@ describe('ResponseInputComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  describe('submitQuickResponse', () => {
-    it('should emit approve response', () => {
-      const emitSpy = jest.spyOn(component.responseSubmitted, 'emit');
-      
-      component.submitQuickResponse('approve');
-      
-      expect(emitSpy).toHaveBeenCalledWith({
-        requestId: 'test-request-123',
-        response: 'Approved'
-      });
-    });
-
-    it('should emit reject response', () => {
-      const emitSpy = jest.spyOn(component.responseSubmitted, 'emit');
-      
-      component.submitQuickResponse('reject');
-      
-      expect(emitSpy).toHaveBeenCalledWith({
-        requestId: 'test-request-123',
-        response: 'Rejected'
-      });
-    });
-
-    it('should emit more-info response', () => {
-      const emitSpy = jest.spyOn(component.responseSubmitted, 'emit');
-      
-      component.submitQuickResponse('more-info');
-      
-      expect(emitSpy).toHaveBeenCalledWith({
-        requestId: 'test-request-123',
-        response: 'I need more information to make a decision'
-      });
-    });
-  });
 
   describe('submitCustomResponse', () => {
     it('should emit custom response', () => {
@@ -143,36 +109,6 @@ describe('ResponseInputComponent', () => {
   });
 
   describe('template', () => {
-    it('should render quick response buttons', () => {
-      const buttons = fixture.nativeElement.querySelectorAll('.quick-btn');
-      expect(buttons.length).toBe(3);
-      
-      expect(buttons[0].textContent).toContain('Approve');
-      expect(buttons[1].textContent).toContain('Reject');
-      expect(buttons[2].textContent).toContain('Need More Info');
-    });
-
-    it('should disable buttons when submitting', () => {
-      component.isSubmitting = true;
-      fixture.detectChanges();
-      
-      const buttons = fixture.nativeElement.querySelectorAll('.quick-btn');
-      buttons.forEach((btn: HTMLButtonElement) => {
-        expect(btn.disabled).toBe(true);
-      });
-    });
-
-    it('should handle quick button clicks', () => {
-      const emitSpy = jest.spyOn(component.responseSubmitted, 'emit');
-      
-      const approveBtn = fixture.nativeElement.querySelector('.quick-btn.approve');
-      approveBtn.click();
-      
-      expect(emitSpy).toHaveBeenCalledWith({
-        requestId: 'test-request-123',
-        response: 'Approved'
-      });
-    });
 
     it('should bind textarea to customResponse', async () => {
       const textarea = fixture.nativeElement.querySelector('textarea');
@@ -190,7 +126,7 @@ describe('ResponseInputComponent', () => {
       fixture.detectChanges();
       
       const charCount = fixture.nativeElement.querySelector('.char-count');
-      expect(charCount.textContent.trim()).toBe('5 / 1000');
+      expect(charCount.textContent.trim()).toBe('5 / 1000 characters');
     });
 
     it('should show warning for long text', () => {

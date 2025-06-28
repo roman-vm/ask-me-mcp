@@ -58,7 +58,11 @@ export class MCPTestClient extends EventEmitter {
     return new Promise((resolve, reject) => {
       // Spawn the server process
       this.process = spawn('node', [serverPath, ...args], {
-        stdio: ['pipe', 'pipe', 'pipe']
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { 
+          ...process.env, 
+          ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+        }
       });
 
       if (!this.process.stdin || !this.process.stdout || !this.process.stderr) {

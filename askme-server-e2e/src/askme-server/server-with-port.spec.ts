@@ -37,7 +37,11 @@ describe('MCP Server with Custom Port', () => {
   test('should start server with default port (unique test)', (done) => {
     // Use a unique port instead of default 3000 to avoid conflicts
     serverProcess = spawn('node', [serverPath, '--port', '8004'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let serverReady = false;
@@ -70,7 +74,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should start server with custom port --port 8005', (done) => {
     serverProcess = spawn('node', [serverPath, '--port', '8005'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let serverReady = false;
@@ -103,7 +111,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should start server with short flag -p 8006', (done) => {
     serverProcess = spawn('node', [serverPath, '-p', '8006'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let serverReady = false;
@@ -136,7 +148,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should show help with --help flag', (done) => {
     serverProcess = spawn('node', [serverPath, '--help'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let helpShown = false;
@@ -176,7 +192,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should show error with invalid port', (done) => {
     serverProcess = spawn('node', [serverPath, '--port', 'invalid'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let errorShown = false;
@@ -213,7 +233,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should show error with port out of range', (done) => {
     serverProcess = spawn('node', [serverPath, '--port', '70000'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let errorShown = false;
@@ -250,7 +274,11 @@ describe('MCP Server with Custom Port', () => {
 
   test('should show error with unknown argument', (done) => {
     serverProcess = spawn('node', [serverPath, '--unknown'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let errorShown = false;

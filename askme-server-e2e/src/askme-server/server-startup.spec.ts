@@ -39,7 +39,11 @@ describe('MCP Server Startup', () => {
     
     // Spawn the server process with unique port
     serverProcess = spawn('node', [serverPath, '--port', '8002'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let serverReady = false;
@@ -88,7 +92,11 @@ describe('MCP Server Startup', () => {
   test('should handle server shutdown gracefully', (done) => {
     // Spawn the server process with unique port
     serverProcess = spawn('node', [serverPath, '--port', '8003'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { 
+        ...process.env, 
+        ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+      }
     });
 
     let serverStarted = false;

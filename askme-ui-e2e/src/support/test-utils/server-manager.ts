@@ -42,7 +42,11 @@ export class ServerManager {
 
     return new Promise((resolve, reject) => {
       this.serverProcess = spawn('node', [this.serverPath, '--port', this.port.toString()], {
-        stdio: ['pipe', 'pipe', 'pipe']
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { 
+          ...process.env, 
+          ASK_ME_MCP_DEBUG: '1' // Enable debug logging for tests
+        }
       });
 
       let serverReady = false;

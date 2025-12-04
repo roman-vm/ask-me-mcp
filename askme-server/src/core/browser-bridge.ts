@@ -10,46 +10,26 @@ import { exec } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
-import * as net from 'net';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { Logger } from './logger.js';
+import { RequestManager } from './request-manager.js';
+import { createMCPServer, ServerConfig } from './server.js';
 
 /**
- * Set of active Server-Sent Events connections
+ * Set of active Server-Sent Events connections for UI
  */
-const sseConnections = new Set<http.ServerResponse>();
+const uiSseConnections = new Set<http.ServerResponse>();
 
 /**
  * Store the actual port being used by the server
  */
-let actualPort: number = 0;
-
-/**
- * Find an available port starting from the given port
- */
-function findAvailablePort(startPort: number): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    
-    server.listen(startPort, () => {
-      const port = (server.address() as net.AddressInfo).port;
-      server.close(() => resolve(port));
-    });
-    
-    server.on('error', (err: any) => {
-      if (err.code === 'EADDRINUSE') {
-        // Port is in use, try next one
-        findAvailablePort(startPort + 1).then(resolve).catch(reject);
-      } else {
-        reject(err);
-      }
-    });
-  });
-}
+let actualPort = 0;
 
 /**
  * Check if any UI connections are active
  */
 export function hasActiveUIConnections(): boolean {
-  return sseConnections.size > 0;
+  return uiSseConnections.size > 0;
 }
 
 /**
@@ -59,7 +39,7 @@ function openBrowser(url: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const platform = os.platform();
     let command: string;
-    
+
     switch (platform) {
       case 'darwin': // macOS
         command = `open "${url}"`;
@@ -74,21 +54,15 @@ function openBrowser(url: string): Promise<void> {
         reject(new Error(`Unsupported platform: ${platform}`));
         return;
     }
-    
-    if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error(`[browser-bridge] Attempting to open browser with: ${command}`);
-    }
-    
+
+    Logger.info(`[browser-bridge] Attempting to open browser with: ${command}`);
+
     exec(command, (error) => {
       if (error) {
-        if (process.env.ASK_ME_MCP_DEBUG) {
-          console.error(`[browser-bridge] Failed to open browser: ${error.message}`);
-        }
+        Logger.error(`[browser-bridge] Failed to open browser: ${error.message}`);
         reject(error);
       } else {
-        if (process.env.ASK_ME_MCP_DEBUG) {
-          console.error(`[browser-bridge] Successfully opened browser`);
-        }
+        Logger.info(`[browser-bridge] Successfully opened browser`);
         resolve();
       }
     });
@@ -103,34 +77,32 @@ export async function ensureUIAvailable(): Promise<string | null> {
   if (hasActiveUIConnections()) {
     return null; // UI is already available
   }
-  
+
   const uiUrl = `http://localhost:${actualPort}`;
-  
+
   try {
-    if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error(`[browser-bridge] No UI connections detected, opening browser...`);
-    }
+    Logger.info(`[browser-bridge] No UI connections detected, opening browser...`);
     await openBrowser(uiUrl);
-    
+
     // Give the browser a moment to start and connect
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
+
     if (hasActiveUIConnections()) {
       return null; // Successfully opened and connected
     } else {
       // Browser opened but UI hasn't connected yet, provide manual instructions
       return `🌐 I've attempted to open your browser to ${uiUrl} but the UI hasn't connected yet. Please:\n\n` +
-             `1. Open your browser to: ${uiUrl}\n` +
-             `2. Try your request again once the UI is loaded\n\n` +
-             `The UI is served by the MCP server and should be available at the URL above.`;
+        `1. Open your browser to: ${uiUrl}\n` +
+        `2. Try your request again once the UI is loaded\n\n` +
+        `The UI is served by the MCP server and should be available at the URL above.`;
     }
   } catch (error) {
     // Failed to open browser, provide manual instructions
     return `❌ I couldn't automatically open your browser. Please manually:\n\n` +
-           `1. Open your browser to: ${uiUrl}\n` +
-           `2. Try your request again once the UI is loaded\n\n` +
-           `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
-           `The UI is served by the MCP server and should be available at the URL above.`;
+      `1. Open your browser to: ${uiUrl}\n` +
+      `2. Try your request again once the UI is loaded\n\n` +
+      `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
+      `The UI is served by the MCP server and should be available at the URL above.`;
   }
 }
 
@@ -139,12 +111,12 @@ export async function ensureUIAvailable(): Promise<string | null> {
  */
 export function notifyBrowser(message: any): void {
   const data = `data: ${JSON.stringify(message)}\n\n`;
-  sseConnections.forEach(res => {
+  uiSseConnections.forEach(res => {
     try {
       res.write(data);
     } catch (error) {
       // Remove dead connections
-      sseConnections.delete(res);
+      uiSseConnections.delete(res);
     }
   });
 }
@@ -159,18 +131,22 @@ function getAngularBuildPath(): string {
     path.resolve(__dirname, 'askme-ui', 'browser'),
     // When running from dist during development
     path.resolve(__dirname, '..', '..', 'askme-ui', 'browser'),
+    // When running from dist (bundled)
+    path.resolve(__dirname, '..', 'askme-ui', 'browser'),
     // Legacy path without browser subdirectory
     path.resolve(__dirname, 'askme-ui'),
     path.resolve(__dirname, '..', '..', 'askme-ui')
   ];
-  
+
   // Find the first path that contains index.html
   for (const testPath of possiblePaths) {
-    if (fs.existsSync(path.join(testPath, 'index.html'))) {
+    const fullPath = path.join(testPath, 'index.html');
+    if (fs.existsSync(fullPath)) {
+      Logger.info(`[browser-bridge] Found Angular build at: ${testPath}`);
       return testPath;
     }
   }
-  
+
   // Default to the first path if none found
   return possiblePaths[0];
 }
@@ -217,18 +193,21 @@ function serveStaticFile(filePath: string, res: http.ServerResponse): void {
  * Start the HTTP server that bridges communication with the browser
  */
 export async function startBrowserBridge(
-  requestStorage: Map<string, any>,
-  port: number = 3000,
-  forceExactPort: boolean = false
+  requestManager: RequestManager,
+  serverConfig: ServerConfig,
+  port = 3000,
+  forceExactPort = false,
+  enableSseTransport = false
 ): Promise<http.Server> {
-  // Either use exact port or find available port
-  if (forceExactPort) {
-    actualPort = port;
-  } else {
-    actualPort = await findAvailablePort(port);
-  }
-  
-  const server = http.createServer((req, res) => {
+  // Either use exact port or let OS assign random port (port 0)
+  // Port 0 tells the OS to pick any available port, avoiding race conditions
+  // when multiple instances start simultaneously
+  actualPort = forceExactPort ? port : 0;
+
+  // Store active SSE transports for MCP clients
+  const mcpSseTransports = new Map<string, SSEServerTransport>();
+
+  const server = http.createServer(async (req, res) => {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -241,14 +220,52 @@ export async function startBrowserBridge(
     }
 
     const url = new URL(req.url || '', `http://${req.headers.host}`);
-    
-    // Browser SSE endpoint
+
+    // Browser SSE endpoint (for UI)
     if (url.pathname === '/mcp/browser-events' && req.method === 'GET') {
-      handleSSEConnection(req, res);
+      handleUISSEConnection(req, res);
     }
-    // Response endpoint
+    // Response endpoint (from UI)
     else if (url.pathname === '/mcp/response' && req.method === 'POST') {
-      handleResponseSubmission(req, res, requestStorage);
+      handleResponseSubmission(req, res, requestManager.getStorage());
+    }
+    // MCP SSE endpoint (for MCP clients)
+    else if (enableSseTransport && url.pathname === '/sse' && req.method === 'GET') {
+      Logger.info('[browser-bridge] New MCP SSE connection request');
+
+      const transport = new SSEServerTransport('/messages', res);
+      const mcpServer = createMCPServer(serverConfig, requestManager);
+
+      // Store transport by session ID
+      mcpSseTransports.set(transport.sessionId, transport);
+
+      Logger.info(`[browser-bridge] Created MCP SSE transport session: ${transport.sessionId}`);
+
+      // Clean up on close
+      transport.onclose = () => {
+        Logger.info(`[browser-bridge] MCP SSE transport closed: ${transport.sessionId}`);
+        mcpSseTransports.delete(transport.sessionId);
+      };
+
+      await mcpServer.connect(transport);
+    }
+    // MCP Messages endpoint (for MCP clients)
+    else if (enableSseTransport && url.pathname === '/messages' && req.method === 'POST') {
+      const sessionId = url.searchParams.get('sessionId');
+      if (!sessionId) {
+        res.writeHead(400);
+        res.end('Missing sessionId');
+        return;
+      }
+
+      const transport = mcpSseTransports.get(sessionId);
+      if (!transport) {
+        res.writeHead(404);
+        res.end('Session not found');
+        return;
+      }
+
+      await transport.handlePostMessage(req, res);
     }
     // Test endpoint for simulating MCP requests (E2E testing only)
     else if (url.pathname === '/mcp/simulate-request' && req.method === 'POST') {
@@ -265,12 +282,12 @@ export async function startBrowserBridge(
       // Serve static Angular files
       const angularBuildPath = getAngularBuildPath();
       let filePath = path.join(angularBuildPath, url.pathname);
-      
+
       // Default to index.html for root path
       if (url.pathname === '/') {
         filePath = path.join(angularBuildPath, 'index.html');
       }
-      
+
       // Check if file exists
       fs.access(filePath, fs.constants.F_OK, (err) => {
         if (err) {
@@ -292,16 +309,23 @@ export async function startBrowserBridge(
   });
 
   server.listen(actualPort, () => {
-    if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
-      console.error(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
-      
-      // Check if Angular build exists
-      const angularBuildPath = getAngularBuildPath();
-      if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
-        console.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
-        console.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
-      }
+    // Update actualPort with OS-assigned port (when using port 0)
+    const addr = server.address();
+    if (addr && typeof addr !== 'string') {
+      actualPort = addr.port;
+    }
+    Logger.info(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
+    Logger.info(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+
+    if (enableSseTransport) {
+      Logger.info(`[ask-me-mcp] MCP SSE endpoint available at http://localhost:${actualPort}/sse`);
+    }
+
+    // Check if Angular build exists
+    const angularBuildPath = getAngularBuildPath();
+    if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
+      Logger.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
+      Logger.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
     }
   });
 
@@ -311,7 +335,7 @@ export async function startBrowserBridge(
 /**
  * Handle Server-Sent Events connection for real-time browser communication
  */
-function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse): void {
+function handleUISSEConnection(req: http.IncomingMessage, res: http.ServerResponse): void {
   // Set SSE headers
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -323,11 +347,11 @@ function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse
   res.write('data: {"type":"connected"}\n\n');
 
   // Add to connections
-  sseConnections.add(res);
+  uiSseConnections.add(res);
 
   // Cleanup on disconnect
   req.on('close', () => {
-    sseConnections.delete(res);
+    uiSseConnections.delete(res);
   });
 
   // Heartbeat to keep connection alive
@@ -336,7 +360,7 @@ function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse
       res.write(':heartbeat\n\n');
     } catch {
       clearInterval(heartbeat);
-      sseConnections.delete(res);
+      uiSseConnections.delete(res);
     }
   }, 30000);
 
@@ -355,17 +379,17 @@ function handleSimulateRequest(req: http.IncomingMessage, res: http.ServerRespon
   req.on('end', () => {
     try {
       const requestData = JSON.parse(body);
-      console.error('[browser-bridge] Simulating request:', JSON.stringify(requestData, null, 2));
-      
+      Logger.debug('[browser-bridge] Simulating request:', JSON.stringify(requestData, null, 2));
+
       // Transform the test request data to match the exact format that real tools send
       // Include the question field required by QueuedRequest interface
       let question = requestData.question || 'Test request';
-      
+
       // For choose-next requests, use the challenge title as the question
       if (requestData.type === 'choose-next' && requestData.context?.challenge?.title) {
         question = requestData.context.challenge.title;
       }
-      
+
       const mcpMessage = {
         id: requestData.id,
         sessionId: 'demo',  // Match the sessionId used by real tools
@@ -374,17 +398,17 @@ function handleSimulateRequest(req: http.IncomingMessage, res: http.ServerRespon
         timestamp: new Date().toISOString(),  // Use ISO string format  
         context: requestData.context
       };
-      
+
       // Send the simulated request to all browser connections
-      notifyBrowser({ 
-        type: 'new_request', 
-        data: mcpMessage 
+      notifyBrowser({
+        type: 'new_request',
+        data: mcpMessage
       });
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, message: 'Request simulated successfully' }));
     } catch (error) {
-      console.error('[browser-bridge] Error simulating request:', error);
+      Logger.error('[browser-bridge] Error simulating request:', error);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid request data' }));
     }
@@ -401,12 +425,12 @@ function handleSimulateTimeout(req: http.IncomingMessage, res: http.ServerRespon
   req.on('end', () => {
     try {
       const timeoutData = JSON.parse(body);
-      console.error('[browser-bridge] Simulating timeout:', JSON.stringify(timeoutData, null, 2));
-      
+      Logger.debug('[browser-bridge] Simulating timeout:', JSON.stringify(timeoutData, null, 2));
+
       // Send timeout message to all browser connections
-      notifyBrowser({ 
-        type: 'request_timeout', 
-        data: { 
+      notifyBrowser({
+        type: 'request_timeout',
+        data: {
           requestId: timeoutData.requestId || 'test-timeout',
           message: timeoutData.message || 'Test timeout message'
         }
@@ -415,7 +439,7 @@ function handleSimulateTimeout(req: http.IncomingMessage, res: http.ServerRespon
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, message: 'Timeout simulated successfully' }));
     } catch (error) {
-      console.error('[browser-bridge] Error simulating timeout:', error);
+      Logger.error('[browser-bridge] Error simulating timeout:', error);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid timeout data' }));
     }
@@ -432,12 +456,12 @@ function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerR
   req.on('end', () => {
     try {
       const cancellationData = JSON.parse(body);
-      console.error('[browser-bridge] Simulating cancellation:', JSON.stringify(cancellationData, null, 2));
-      
+      Logger.debug('[browser-bridge] Simulating cancellation:', JSON.stringify(cancellationData, null, 2));
+
       // Send cancellation message to all browser connections
-      notifyBrowser({ 
-        type: 'request_cancelled', 
-        data: { 
+      notifyBrowser({
+        type: 'request_cancelled',
+        data: {
           requestId: cancellationData.requestId || 'test-cancelled',
           message: cancellationData.message || 'Test cancellation message'
         }
@@ -446,7 +470,7 @@ function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerR
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, message: 'Cancellation simulated successfully' }));
     } catch (error) {
-      console.error('[browser-bridge] Error simulating cancellation:', error);
+      Logger.error('[browser-bridge] Error simulating cancellation:', error);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid cancellation data' }));
     }
@@ -457,7 +481,7 @@ function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerR
  * Handle response submission from the browser UI
  */
 function handleResponseSubmission(
-  req: http.IncomingMessage, 
+  req: http.IncomingMessage,
   res: http.ServerResponse,
   requestStorage: Map<string, any>
 ): void {
@@ -466,12 +490,12 @@ function handleResponseSubmission(
   req.on('end', () => {
     try {
       const data = JSON.parse(body);
-      console.error('[browser-bridge] Received response:', JSON.stringify(data, null, 2));
-      
+      Logger.debug('[browser-bridge] Received response:', JSON.stringify(data, null, 2));
+
       const pendingRequest = requestStorage.get(data.requestId);
       if (pendingRequest) {
         requestStorage.delete(data.requestId);
-        
+
         if (data.type === 'multiple-choice') {
           // Handle multiple choice response
           pendingRequest.resolve({
@@ -497,7 +521,7 @@ function handleResponseSubmission(
         } else {
           // Handle single question response
           let responseText = data.response;
-          
+
           // Add completion status instructions for single questions
           if (data.completionStatus) {
             responseText += '\n\n--- COMPLETION STATUS ---\n';
@@ -509,7 +533,7 @@ function handleResponseSubmission(
               responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the ask-one-question tool to get more specific information on this topic.\n';
             }
           }
-          
+
           pendingRequest.resolve({
             content: [
               {
@@ -520,13 +544,13 @@ function handleResponseSubmission(
           });
         }
       } else {
-        console.error('[browser-bridge] No pending request found for ID:', data.requestId);
+        Logger.error('[browser-bridge] No pending request found for ID:', data.requestId);
       }
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true }));
     } catch (error) {
-      console.error('[browser-bridge] Error processing response:', error);
+      Logger.error('[browser-bridge] Error processing response:', error);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid request' }));
     }

@@ -1,26 +1,26 @@
 /**
  * Ask Multiple Choice Tool
- *
- * This tool allows MCP clients to request human input through multiple choice questions
- * with selectable options, comments, and priority ratings.
+ * 
+ * This tool allows MCP clients to request human input by asking multiple choice questions
+ * through the web interface.
  */
 
-import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { ensureUIAvailable } from '../core/browser-bridge.js';
+import { MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
 
 /**
  * Tool definition for ask-multiple-choice
  */
 export const ASK_MULTIPLE_CHOICE_TOOL = {
   name: 'ask-multiple-choice',
-  description: 'Make structured decisions from a known set of options. Use when you KNOW the possible choices and need selection with priority/comments. Perfect for: feature selection, configuration choices, resource allocation. Choose this when you have 2+ specific options to pick from.',
+  description: 'Ask structured multiple-choice questions when you have a clear set of options. Use this for preferences, selecting from a list, or simple yes/no/maybe decisions. Choose this over ask-one-question when you can constrain the answer space. Supports single or multiple selection.',
   inputSchema: {
     type: 'object',
     properties: {
       questions: {
         type: 'array',
-        description: 'Array of questions with multiple choice options',
+        description: 'Array of questions to ask',
         items: {
           type: 'object',
           properties: {
@@ -30,7 +30,7 @@ export const ASK_MULTIPLE_CHOICE_TOOL = {
             },
             options: {
               type: 'array',
-              description: 'Array of option texts',
+              description: 'List of options for the user to choose from',
               items: {
                 type: 'string',
               },
@@ -117,11 +117,11 @@ export async function handleAskMultipleChoice(
       if (process.env.ASK_ME_MCP_DEBUG) {
         console.error(`[ask-multiple-choice] Request ${requestId} was cancelled by client`);
       }
-      
+
       // Clean up pending request
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Notify browser that request was cancelled
         notifyBrowser({
           type: 'request_cancelled',
@@ -130,7 +130,7 @@ export async function handleAskMultipleChoice(
             message: 'Request was cancelled by the client'
           }
         });
-        
+
         reject(new McpError(ErrorCode.InvalidRequest, 'Request was cancelled by client'));
       }
     };
@@ -232,24 +232,24 @@ export async function handleAskMultipleChoice(
     const timeoutId = setTimeout(() => {
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Clean up abort listener
         if (extra?.signal) {
           extra.signal.removeEventListener('abort', abortListener);
         }
-        
+
         // Notify browser that request timed out
         notifyBrowser({
           type: 'request_timeout',
           data: {
             requestId,
-            message: 'Request timed out after 5 minutes - no response received'
+            message: 'Request timed out after 24 hours - no response received'
           }
         });
-        
+
         reject(new Error('Request timeout'));
       }
-    }, 300000); // 5 minutes timeout
+    }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
     const originalStoredData = requestStorage.get(requestId);

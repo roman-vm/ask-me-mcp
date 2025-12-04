@@ -324,14 +324,14 @@ export class RequestDisplayComponent {
 
   isMultipleChoice = computed(() => {
     const req = this.requestSignal();
-    return (req?.type === 'multiple-choice') || 
-           (!!req?.context && typeof req.context === 'object' && 'type' in req.context && req.context['type'] === 'multiple-choice');
+    return (req?.type === 'multiple-choice') ||
+      (!!req?.context && typeof req.context === 'object' && 'type' in req.context && req.context['type'] === 'multiple-choice');
   });
 
   multipleChoiceQuestions = computed(() => {
     const req = this.requestSignal();
     if (!req || !this.isMultipleChoice()) return [];
-    
+
     if (req.context && typeof req.context === 'object' && 'questions' in req.context) {
       return req.context['questions'] as MultipleChoiceQuestion[];
     }
@@ -346,24 +346,24 @@ export class RequestDisplayComponent {
     const date = new Date(timestamp);
     const now = new Date();
     const diff = now.getTime() - date.getTime();
-    
+
     // Less than 1 minute
     if (diff < 60000) {
       return 'just now';
     }
-    
+
     // Less than 1 hour
     if (diff < 3600000) {
       const minutes = Math.floor(diff / 60000);
       return `${minutes}m ago`;
     }
-    
+
     // Less than 24 hours
     if (diff < 86400000) {
       const hours = Math.floor(diff / 3600000);
       return `${hours}h ago`;
     }
-    
+
     // Format as date
     return date.toLocaleDateString();
   }
@@ -388,7 +388,7 @@ export class RequestDisplayComponent {
       /```[\s\S]*?```/,        // Code blocks
       /^\* /m,                 // Unordered list
       /^\d+\. /m,              // Ordered list
-      /^\> /m,                 // Blockquote
+      /^> /m,                 // Blockquote
       /\[([^\]]+)\]\(([^)]+)\)/, // Links
       /!\[([^\]]*)\]\(([^)]+)\)/, // Images
       /\|.*\|/,                // Tables

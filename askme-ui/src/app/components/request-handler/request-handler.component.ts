@@ -358,31 +358,31 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   // Simple current request signal
   currentRequest = signal<QueuedRequest | null>(null);
   connected = this.mcpClient.connected;
-  
+
   // Track recent timeout for user feedback
   recentTimeout = signal<{ message: string; timestamp: Date } | null>(null);
-  
+
   // Track recent cancellation for user feedback
   recentCancellation = signal<{ message: string; timestamp: Date } | null>(null);
-  
+
   // Track submission errors for user feedback
   recentError = signal<{ message: string; timestamp: Date } | null>(null);
 
   ngOnInit() {
     // Request notification permission
-    if (this.notifications.isSupported() && 
-        this.notifications.permission() === 'default') {
+    if (this.notifications.isSupported() &&
+      this.notifications.permission() === 'default') {
       this.notifications.requestPermission();
     }
 
     // Connect to the server
     this.mcpClient.connect('demo'); // Simple fixed session ID
-    
+
     // Listen for new requests
     this.mcpClient.requests.subscribe(requests => {
       // Just take the first active request if any
       const activeRequest = requests.find(r => r.status === 'pending' || r.status === 'active');
-      
+
       // If request was cleared (due to timeout or cancellation), show appropriate message
       if (!activeRequest && this.currentRequest()) {
         const clearReason = this.mcpClient.lastClearReason();
@@ -392,9 +392,8 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
           this.showCancellationMessage();
         }
       }
-      
+
       this.currentRequest.set(activeRequest || null);
-      
       // Show notification for new requests
       if (activeRequest && this.notifications.permission() === 'granted') {
         let message = activeRequest.question;
@@ -431,10 +430,10 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       });
   }
 
-  onMultipleChoiceResponseSubmitted(response: { 
-    requestId: string; 
-    type: 'multiple-choice'; 
-    questions: MultipleChoiceQuestion[] 
+  onMultipleChoiceResponseSubmitted(response: {
+    requestId: string;
+    type: 'multiple-choice';
+    questions: MultipleChoiceQuestion[]
   }) {
     this.mcpClient.sendMultipleChoiceResponse(response.requestId, response.questions)
       .subscribe({
@@ -453,23 +452,23 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   }
 
   isMultipleChoiceRequest(request: QueuedRequest): boolean {
-    return (request.type === 'multiple-choice') || 
-           (!!request.context && typeof request.context === 'object' && 
-            'type' in request.context && request.context['type'] === 'multiple-choice');
+    return (request.type === 'multiple-choice') ||
+      (!!request.context && typeof request.context === 'object' &&
+        'type' in request.context && request.context['type'] === 'multiple-choice');
   }
 
   getMultipleChoiceQuestions(request: QueuedRequest): MultipleChoiceQuestion[] {
     if (!this.isMultipleChoiceRequest(request)) return [];
-    
+
     if (request.context && typeof request.context === 'object' && 'questions' in request.context) {
       return request.context['questions'] as MultipleChoiceQuestion[];
     }
     return [];
   }
 
-  onHypothesisChallengeResponseSubmitted(response: { 
-    requestId: string; 
-    type: 'hypothesis-challenge'; 
+  onHypothesisChallengeResponseSubmitted(response: {
+    requestId: string;
+    type: 'hypothesis-challenge';
     challenge: HypothesisChallenge;
     completionStatus?: 'done' | 'drill-deeper';
   }) {
@@ -489,9 +488,9 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       });
   }
 
-  onChooseNextResponseSubmitted(response: { 
-    requestId: string; 
-    type: 'choose-next'; 
+  onChooseNextResponseSubmitted(response: {
+    requestId: string;
+    type: 'choose-next';
     action: 'selected' | 'abort' | 'new-ideas';
     selectedOption?: any;
     message?: string;
@@ -514,7 +513,7 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
 
   onToolRedirect(redirect: { requestId: string; toolName: string; message: string }) {
     console.log('Tool redirect requested:', redirect);
-    
+
     // Send the redirect message as the response
     this.mcpClient.sendResponse(redirect.requestId, redirect.message)
       .subscribe({
@@ -533,16 +532,16 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   }
 
   isHypothesisChallengeRequest(request: QueuedRequest): boolean {
-    return (request.type === 'hypothesis-challenge') || 
-           (!!request.context && typeof request.context === 'object' && 
-            'type' in request.context && request.context['type'] === 'hypothesis-challenge');
+    return (request.type === 'hypothesis-challenge') ||
+      (!!request.context && typeof request.context === 'object' &&
+        'type' in request.context && request.context['type'] === 'hypothesis-challenge');
   }
 
   getHypothesisChallenge(request: QueuedRequest): HypothesisChallenge {
     if (!this.isHypothesisChallengeRequest(request)) {
       return { id: '', title: '', hypotheses: [] };
     }
-    
+
     if (request.context && typeof request.context === 'object' && 'challenge' in request.context) {
       return request.context['challenge'] as HypothesisChallenge;
     }
@@ -550,16 +549,16 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
   }
 
   isChooseNextRequest(request: QueuedRequest): boolean {
-    return (request.type === 'choose-next') || 
-           (!!request.context && typeof request.context === 'object' && 
-            'type' in request.context && request.context['type'] === 'choose-next');
+    return (request.type === 'choose-next') ||
+      (!!request.context && typeof request.context === 'object' &&
+        'type' in request.context && request.context['type'] === 'choose-next');
   }
 
   getChooseNextChallenge(request: QueuedRequest): ChooseNextChallenge {
     if (!this.isChooseNextRequest(request)) {
       return { id: '', title: '', description: '', options: [] };
     }
-    
+
     if (request.context && typeof request.context === 'object' && 'challenge' in request.context) {
       return request.context['challenge'] as ChooseNextChallenge;
     }
@@ -571,7 +570,7 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       message: 'The previous question timed out after 5 minutes of no response.',
       timestamp: new Date()
     });
-    
+
     // Clear timeout message after 10 seconds
     setTimeout(() => {
       this.recentTimeout.set(null);
@@ -583,7 +582,7 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       message: 'The previous question was aborted by the client.',
       timestamp: new Date()
     });
-    
+
     // Clear cancellation message after 10 seconds
     setTimeout(() => {
       this.recentCancellation.set(null);
@@ -595,7 +594,7 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
       message,
       timestamp: new Date()
     });
-    
+
     // Clear error message after 10 seconds
     setTimeout(() => {
       this.recentError.set(null);

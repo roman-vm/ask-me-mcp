@@ -534,14 +534,22 @@ function handleResponseSubmission(
             }
           }
 
-          pendingRequest.resolve({
-            content: [
-              {
-                type: 'text',
-                text: responseText,
-              },
-            ],
-          });
+          // Build content array with text and optional image
+          const content: Array<{ type: string; text?: string; data?: string; mimeType?: string }> = [
+            { type: 'text', text: responseText }
+          ];
+
+          // Add image content if provided
+          if (data.image && data.image.data && data.image.mimeType) {
+            content.push({
+              type: 'image',
+              data: data.image.data,
+              mimeType: data.image.mimeType
+            });
+            Logger.info('[browser-bridge] Response includes image attachment');
+          }
+
+          pendingRequest.resolve({ content });
         }
       } else {
         Logger.error('[browser-bridge] No pending request found for ID:', data.requestId);

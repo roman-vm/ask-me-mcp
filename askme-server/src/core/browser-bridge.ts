@@ -308,28 +308,47 @@ export async function startBrowserBridge(
     }
   });
 
-  server.listen(actualPort, () => {
-    // Update actualPort with OS-assigned port (when using port 0)
-    const addr = server.address();
-    if (addr && typeof addr !== 'string') {
-      actualPort = addr.port;
-    }
-    Logger.info(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
-    Logger.info(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+  return new Promise((resolve, reject) => {
+    const startPort = forceExactPort ? port : 33333;
 
-    if (enableSseTransport) {
-      Logger.info(`[ask-me-mcp] MCP SSE endpoint available at http://localhost:${actualPort}/sse`);
-    }
+    const tryListen = (currentPort: number) => {
+      const onError = (err: any) => {
+        if (err.code === 'EADDRINUSE' && !forceExactPort) {
+          Logger.info(`[ask-me-mcp] Port ${currentPort} is in use, trying ${currentPort + 1}...`);
+          server.removeListener('error', onError);
+          tryListen(currentPort + 1);
+        } else {
+          server.removeListener('error', onError);
+          reject(err);
+        }
+      };
 
-    // Check if Angular build exists
-    const angularBuildPath = getAngularBuildPath();
-    if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
-      Logger.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
-      Logger.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
-    }
+      server.on('error', onError);
+
+      server.listen(currentPort, () => {
+        server.removeListener('error', onError);
+        actualPort = currentPort;
+
+        Logger.info(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
+        Logger.info(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+
+        if (enableSseTransport) {
+          Logger.info(`[ask-me-mcp] MCP SSE endpoint available at http://localhost:${actualPort}/sse`);
+        }
+
+        // Check if Angular build exists
+        const angularBuildPath = getAngularBuildPath();
+        if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
+          Logger.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
+          Logger.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
+        }
+
+        resolve(server);
+      });
+    };
+
+    tryListen(startPort);
   });
-
-  return server;
 }
 
 /**

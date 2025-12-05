@@ -61,17 +61,17 @@ import { FormsModule } from '@angular/forms';
             (keydown)="onKeyDown($event)"
             aria-label="Enter your custom response"
             aria-describedby="char-count-text"
-            [attr.aria-invalid]="customResponse.length > 1000">
+            [attr.aria-invalid]="customResponse.length > 1000000">
           </textarea>
           <div class="form-actions" role="group" aria-label="Form Actions">
             <div class="main-actions">
               <span 
                 id="char-count-text"
                 class="char-count" 
-                [class.warning]="customResponse.length > 900"
+                [class.warning]="customResponse.length > 900000"
                 role="status"
                 aria-live="polite">
-                {{ customResponse.length }} / 1000 characters
+                {{ customResponse.length }} / 1000000 characters
               </span>
               <button 
                 type="button"
@@ -86,7 +86,7 @@ import { FormsModule } from '@angular/forms';
                 type="button"
                 class="btn-icon btn-done"
                 (click)="submitResponseWithStatus('done')"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit response and indicate completion"
                 title="Submit and I am done with Answering">
                 <span aria-hidden="true">✅</span>
@@ -96,7 +96,7 @@ import { FormsModule } from '@angular/forms';
                 type="button"
                 class="btn-icon btn-drill-deeper"
                 (click)="submitResponseWithStatus('drill-deeper')"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit response and request more questions"
                 title="Submit, drill deeper with more single questions">
                 <span aria-hidden="true">🔍</span>
@@ -105,7 +105,7 @@ import { FormsModule } from '@angular/forms';
               <button 
                 type="submit" 
                 class="submit-btn"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000"
+                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit custom response">
                 {{ isSubmitting ? 'Sending...' : 'Send Response' }}
               </button>
@@ -333,13 +333,13 @@ export class ResponseInputComponent {
 
 
   submitCustomResponse() {
-    if (this.customResponse.trim() && this.customResponse.length <= 1000) {
+    if (this.customResponse.trim() && this.customResponse.length <= 1000000) {
       this.submitResponse(this.customResponse.trim());
     }
   }
 
   submitResponseWithStatus(completionStatus: 'done' | 'drill-deeper') {
-    if (this.customResponse.trim() && this.customResponse.length <= 1000) {
+    if (this.customResponse.trim() && this.customResponse.length <= 1000000) {
       this.submitResponse(this.customResponse.trim(), completionStatus);
     }
   }
@@ -350,7 +350,7 @@ export class ResponseInputComponent {
       event.preventDefault();
       this.submitCustomResponse();
     }
-    
+
     // Handle Escape key to clear form
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -394,11 +394,11 @@ export class ResponseInputComponent {
       requestId: this.requestId,
       response
     };
-    
+
     if (completionStatus) {
       responseData.completionStatus = completionStatus;
     }
-    
+
     this.responseSubmitted.emit(responseData);
 
     // Reset form after a delay only if no error occurred

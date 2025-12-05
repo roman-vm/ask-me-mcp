@@ -1,3 +1,33 @@
+##### 1) Install dependencies (if not already)
+```
+npm install   # or: pnpm install / yarn install
+```
+##### 2) Build server (production)
+```
+npx nx build askme-server
+```
+
+##### 3) Build UI (production)
+```
+npx nx build askme-ui
+```
+MCP config
+Your example config is correct for using the built server in stdio mode:
+
+```jsonc
+"ask-me-mcp": {
+  "command": "node",
+  "args": [
+    "C:/Temp/_Work/ask-me-mcp/dist/askme-server/main.js"
+  ],
+  "disabled": false,
+  "disabledTools": [
+    "choose-next",
+    "challenge-hypothesis",
+    "ask-multiple-choice"
+  ]
+}
+```
 # AskMeMCP - Human-in-the-Loop MCP Server
 
 AskMeMCP is a Model Context Protocol (MCP) server that enables AI assistants to request human input through a web interface. It implements multiple interactive tools (`ask-one-question`, `ask-multiple-choice`, `challenge-hypothesis`, `choose-next`), allowing MCP clients like Claude Code to pause execution and wait for human responses.

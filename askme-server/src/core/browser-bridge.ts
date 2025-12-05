@@ -228,12 +228,10 @@ export async function startBrowserBridge(
   forceExactPort: boolean = false,
   enableSseTransport = false
 ): Promise<http.Server> {
-  // Either use exact port or find available port
-  if (forceExactPort) {
-    actualPort = port;
-  } else {
-    actualPort = await findAvailablePort(port);
-  }
+  // Either use exact port or let OS assign random port (port 0)
+  // Port 0 tells the OS to pick any available port, avoiding race conditions
+  // when multiple instances start simultaneously
+  actualPort = forceExactPort ? port : 0;
 
   // Store active SSE transports for MCP clients
   const mcpSseTransports = new Map<string, SSEServerTransport>();

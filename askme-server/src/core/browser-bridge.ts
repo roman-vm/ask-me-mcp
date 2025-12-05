@@ -9,6 +9,7 @@ import * as http from 'http';
 import { exec } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
+import { Logger } from './logger.js';
 import * as fs from 'fs';
 import * as net from 'net';
 
@@ -28,12 +29,12 @@ let actualPort: number = 0;
 function findAvailablePort(startPort: number): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
-    
+
     server.listen(startPort, () => {
       const port = (server.address() as net.AddressInfo).port;
       server.close(() => resolve(port));
     });
-    
+
     server.on('error', (err: any) => {
       if (err.code === 'EADDRINUSE') {
         // Port is in use, try next one
@@ -59,7 +60,7 @@ function openBrowser(url: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const platform = os.platform();
     let command: string;
-    
+
     switch (platform) {
       case 'darwin': // macOS
         command = `open "${url}"`;
@@ -74,20 +75,20 @@ function openBrowser(url: string): Promise<void> {
         reject(new Error(`Unsupported platform: ${platform}`));
         return;
     }
-    
+
     if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error(`[browser-bridge] Attempting to open browser with: ${command}`);
+      Logger.error(`[browser-bridge] Attempting to open browser with: ${command}`);
     }
-    
+
     exec(command, (error) => {
       if (error) {
         if (process.env.ASK_ME_MCP_DEBUG) {
-          console.error(`[browser-bridge] Failed to open browser: ${error.message}`);
+          Logger.error(`[browser-bridge] Failed to open browser: ${error.message}`);
         }
         reject(error);
       } else {
         if (process.env.ASK_ME_MCP_DEBUG) {
-          console.error(`[browser-bridge] Successfully opened browser`);
+          Logger.error(`[browser-bridge] Successfully opened browser`);
         }
         resolve();
       }
@@ -103,34 +104,34 @@ export async function ensureUIAvailable(): Promise<string | null> {
   if (hasActiveUIConnections()) {
     return null; // UI is already available
   }
-  
+
   const uiUrl = `http://localhost:${actualPort}`;
-  
+
   try {
     if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error(`[browser-bridge] No UI connections detected, opening browser...`);
+      Logger.error(`[browser-bridge] No UI connections detected, opening browser...`);
     }
     await openBrowser(uiUrl);
-    
+
     // Give the browser a moment to start and connect
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
+
     if (hasActiveUIConnections()) {
       return null; // Successfully opened and connected
     } else {
       // Browser opened but UI hasn't connected yet, provide manual instructions
       return `🌐 I've attempted to open your browser to ${uiUrl} but the UI hasn't connected yet. Please:\n\n` +
-             `1. Open your browser to: ${uiUrl}\n` +
-             `2. Try your request again once the UI is loaded\n\n` +
-             `The UI is served by the MCP server and should be available at the URL above.`;
+        `1. Open your browser to: ${uiUrl}\n` +
+        `2. Try your request again once the UI is loaded\n\n` +
+        `The UI is served by the MCP server and should be available at the URL above.`;
     }
   } catch (error) {
     // Failed to open browser, provide manual instructions
     return `❌ I couldn't automatically open your browser. Please manually:\n\n` +
-           `1. Open your browser to: ${uiUrl}\n` +
-           `2. Try your request again once the UI is loaded\n\n` +
-           `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
-           `The UI is served by the MCP server and should be available at the URL above.`;
+      `1. Open your browser to: ${uiUrl}\n` +
+      `2. Try your request again once the UI is loaded\n\n` +
+      `Error: ${error instanceof Error ? error.message : String(error)}\n\n` +
+      `The UI is served by the MCP server and should be available at the URL above.`;
   }
 }
 
@@ -163,14 +164,14 @@ function getAngularBuildPath(): string {
     path.resolve(__dirname, 'askme-ui'),
     path.resolve(__dirname, '..', '..', 'askme-ui')
   ];
-  
+
   // Find the first path that contains index.html
   for (const testPath of possiblePaths) {
     if (fs.existsSync(path.join(testPath, 'index.html'))) {
       return testPath;
     }
   }
-  
+
   // Default to the first path if none found
   return possiblePaths[0];
 }
@@ -227,7 +228,7 @@ export async function startBrowserBridge(
   } else {
     actualPort = await findAvailablePort(port);
   }
-  
+
   const server = http.createServer((req, res) => {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -241,7 +242,7 @@ export async function startBrowserBridge(
     }
 
     const url = new URL(req.url || '', `http://${req.headers.host}`);
-    
+
     // Browser SSE endpoint
     if (url.pathname === '/mcp/browser-events' && req.method === 'GET') {
       handleSSEConnection(req, res);
@@ -265,12 +266,12 @@ export async function startBrowserBridge(
       // Serve static Angular files
       const angularBuildPath = getAngularBuildPath();
       let filePath = path.join(angularBuildPath, url.pathname);
-      
+
       // Default to index.html for root path
       if (url.pathname === '/') {
         filePath = path.join(angularBuildPath, 'index.html');
       }
-      
+
       // Check if file exists
       fs.access(filePath, fs.constants.F_OK, (err) => {
         if (err) {
@@ -295,7 +296,7 @@ export async function startBrowserBridge(
     if (process.env.ASK_ME_MCP_DEBUG) {
       console.error(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
       console.error(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
-      
+
       // Check if Angular build exists
       const angularBuildPath = getAngularBuildPath();
       if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
@@ -356,16 +357,16 @@ function handleSimulateRequest(req: http.IncomingMessage, res: http.ServerRespon
     try {
       const requestData = JSON.parse(body);
       console.error('[browser-bridge] Simulating request:', JSON.stringify(requestData, null, 2));
-      
+
       // Transform the test request data to match the exact format that real tools send
       // Include the question field required by QueuedRequest interface
       let question = requestData.question || 'Test request';
-      
+
       // For choose-next requests, use the challenge title as the question
       if (requestData.type === 'choose-next' && requestData.context?.challenge?.title) {
         question = requestData.context.challenge.title;
       }
-      
+
       const mcpMessage = {
         id: requestData.id,
         sessionId: 'demo',  // Match the sessionId used by real tools
@@ -374,11 +375,11 @@ function handleSimulateRequest(req: http.IncomingMessage, res: http.ServerRespon
         timestamp: new Date().toISOString(),  // Use ISO string format  
         context: requestData.context
       };
-      
+
       // Send the simulated request to all browser connections
-      notifyBrowser({ 
-        type: 'new_request', 
-        data: mcpMessage 
+      notifyBrowser({
+        type: 'new_request',
+        data: mcpMessage
       });
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -402,11 +403,11 @@ function handleSimulateTimeout(req: http.IncomingMessage, res: http.ServerRespon
     try {
       const timeoutData = JSON.parse(body);
       console.error('[browser-bridge] Simulating timeout:', JSON.stringify(timeoutData, null, 2));
-      
+
       // Send timeout message to all browser connections
-      notifyBrowser({ 
-        type: 'request_timeout', 
-        data: { 
+      notifyBrowser({
+        type: 'request_timeout',
+        data: {
           requestId: timeoutData.requestId || 'test-timeout',
           message: timeoutData.message || 'Test timeout message'
         }
@@ -433,11 +434,11 @@ function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerR
     try {
       const cancellationData = JSON.parse(body);
       console.error('[browser-bridge] Simulating cancellation:', JSON.stringify(cancellationData, null, 2));
-      
+
       // Send cancellation message to all browser connections
-      notifyBrowser({ 
-        type: 'request_cancelled', 
-        data: { 
+      notifyBrowser({
+        type: 'request_cancelled',
+        data: {
           requestId: cancellationData.requestId || 'test-cancelled',
           message: cancellationData.message || 'Test cancellation message'
         }
@@ -457,7 +458,7 @@ function handleSimulateCancellation(req: http.IncomingMessage, res: http.ServerR
  * Handle response submission from the browser UI
  */
 function handleResponseSubmission(
-  req: http.IncomingMessage, 
+  req: http.IncomingMessage,
   res: http.ServerResponse,
   requestStorage: Map<string, any>
 ): void {
@@ -467,11 +468,11 @@ function handleResponseSubmission(
     try {
       const data = JSON.parse(body);
       console.error('[browser-bridge] Received response:', JSON.stringify(data, null, 2));
-      
+
       const pendingRequest = requestStorage.get(data.requestId);
       if (pendingRequest) {
         requestStorage.delete(data.requestId);
-        
+
         if (data.type === 'multiple-choice') {
           // Handle multiple choice response
           pendingRequest.resolve({
@@ -497,7 +498,7 @@ function handleResponseSubmission(
         } else {
           // Handle single question response
           let responseText = data.response;
-          
+
           // Add completion status instructions for single questions
           if (data.completionStatus) {
             responseText += '\n\n--- COMPLETION STATUS ---\n';
@@ -509,7 +510,7 @@ function handleResponseSubmission(
               responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the ask-one-question tool to get more specific information on this topic.\n';
             }
           }
-          
+
           pendingRequest.resolve({
             content: [
               {
@@ -526,7 +527,7 @@ function handleResponseSubmission(
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true }));
     } catch (error) {
-      console.error('[browser-bridge] Error processing response:', error);
+      Logger.error('[browser-bridge] Error processing response:', error);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid request' }));
     }

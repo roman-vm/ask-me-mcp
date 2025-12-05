@@ -11,6 +11,7 @@
 import { createMCPServer, startMCPServer, setupGracefulShutdown } from './core/server.js';
 import { RequestManager } from './core/request-manager.js';
 import { startBrowserBridge } from './core/browser-bridge.js';
+import { Logger } from './core/logger.js';
 
 /**
  * Parse command line arguments
@@ -24,7 +25,7 @@ function parseArgs(): { port: number; help: boolean; portSpecified: boolean; exi
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    
+
     if (arg === '--port' || arg === '-p') {
       const portArg = args[i + 1];
       if (!portArg || isNaN(Number(portArg))) {
@@ -94,15 +95,15 @@ async function main() {
   try {
     // Parse command line arguments
     const { port, help, portSpecified, exitAfterCommand } = parseArgs();
-    
+
     if (help) {
       showHelp();
       process.exit(0);
     }
 
-    // Initialize request manager
+    Logger.info('Starting AskMeMCP server', { args: process.argv });
     const requestManager = new RequestManager();
-    
+
     // Create and configure the MCP server
     const server = createMCPServer(
       {
@@ -113,20 +114,20 @@ async function main() {
       requestManager,
       exitAfterCommand
     );
-    
+
     // Start the browser bridge HTTP server with specified port
     const httpServer = await startBrowserBridge(requestManager.getStorage(), port, portSpecified);
-    
+
     // Start the MCP server with stdio transport
     await startMCPServer(server);
-    
+
     // Setup graceful shutdown handling
     setupGracefulShutdown(server, httpServer);
-    
+
   } catch (error) {
     if (process.env.ASK_ME_MCP_DEBUG) {
-      console.error('[ask-me-mcp] Fatal error:', error);
-      console.error('[ask-me-mcp] Stack trace:', error instanceof Error ? error.stack : 'No stack trace');
+      Logger.error('[ask-me-mcp] Fatal error:', error);
+      Logger.error('[ask-me-mcp] Stack trace:', error instanceof Error ? error.stack : 'No stack trace');
     }
     process.exit(1);
   }

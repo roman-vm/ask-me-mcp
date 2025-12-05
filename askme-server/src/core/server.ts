@@ -11,8 +11,8 @@
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { 
-  CallToolRequestSchema, 
+import {
+  CallToolRequestSchema,
   ListToolsRequestSchema,
   ListPromptsRequestSchema,
   GetPromptRequestSchema,
@@ -20,7 +20,7 @@ import {
   ErrorCode
 } from '@modelcontextprotocol/sdk/types.js';
 
-import { 
+import {
   ALL_TOOLS,
   handleAskOneQuestion,
   handleAskMultipleChoice,
@@ -31,10 +31,10 @@ import {
   type ChallengeHypothesisArgs,
   type ChooseNextArgs
 } from '../tools/index.js';
-import { 
+import {
   ALL_PROMPTS,
   PROMPT_GENERATORS,
-  type PromptName 
+  type PromptName
 } from '../prompts/index.js';
 import { RequestManager } from './request-manager.js';
 import { notifyBrowser } from './browser-bridge.js';
@@ -52,7 +52,7 @@ export interface ServerConfig {
  * Create and configure the MCP server
  */
 export function createMCPServer(config: ServerConfig, requestManager: RequestManager, exitAfterCommand: boolean = false): Server {
-  
+
   // Helper function to handle exit after command
   const handleExitAfterCommand = () => {
     if (exitAfterCommand) {
@@ -113,12 +113,12 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
   server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     const promptName = request.params.name as PromptName;
     const args = request.params.arguments as Record<string, unknown>;
-    
+
     const generator = PROMPT_GENERATORS[promptName];
     if (!generator) {
       throw new McpError(ErrorCode.InvalidRequest, `Unknown prompt: ${promptName}`);
     }
-    
+
     try {
       const result = await generator(args as any);
       handleExitAfterCommand();
@@ -128,7 +128,7 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
         console.error(`[ask-me-mcp] Error generating prompt ${promptName}:`, error);
       }
       throw new McpError(
-        ErrorCode.InternalError, 
+        ErrorCode.InternalError,
         `Failed to generate prompt: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
@@ -138,9 +138,9 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const toolName = request.params.name;
     const args = request.params.arguments as Record<string, unknown>;
-    
+
     let result;
-    
+
     switch (toolName) {
       case 'ask-one-question':
         result = await handleAskOneQuestion(
@@ -150,7 +150,7 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
           extra
         );
         break;
-        
+
       case 'ask-multiple-choice':
         result = await handleAskMultipleChoice(
           args as unknown as AskMultipleChoiceArgs,
@@ -159,7 +159,7 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
           extra
         );
         break;
-        
+
       case 'challenge-hypothesis':
         result = await handleChallengeHypothesis(
           args as unknown as ChallengeHypothesisArgs,
@@ -168,7 +168,7 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
           extra
         );
         break;
-        
+
       case 'choose-next':
         result = await handleChooseNext(
           args as unknown as ChooseNextArgs,
@@ -177,14 +177,14 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
           extra
         );
         break;
-        
+
       default:
         throw new McpError(ErrorCode.InvalidRequest, `Unknown tool: ${toolName}`);
     }
-    
+
     // Exit after command if flag is set (debug mode)
     handleExitAfterCommand();
-    
+
     return result;
   });
 
@@ -202,24 +202,25 @@ export async function startMCPServer(server: Server): Promise<void> {
     console.error('[ask-me-mcp] Node version:', process.version);
     console.error('[ask-me-mcp] Available capabilities: tools, prompts');
   }
-  
+
   const transport = new StdioServerTransport();
-  
+
   // Add transport event handlers for debugging
   transport.onclose = () => {
     if (process.env.ASK_ME_MCP_DEBUG) {
       console.error('[ask-me-mcp] Transport closed');
     }
+    process.exit(0);
   };
-  
+
   transport.onerror = (error) => {
     if (process.env.ASK_ME_MCP_DEBUG) {
       console.error('[ask-me-mcp] Transport error:', error);
     }
   };
-  
+
   await server.connect(transport);
-  
+
   if (process.env.ASK_ME_MCP_DEBUG) {
     console.error('[ask-me-mcp] Server ready for connections');
   }
@@ -240,7 +241,7 @@ export function setupGracefulShutdown(server: Server, httpServer: any): void {
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
-  
+
   // Keep the process alive
   process.stdin.resume();
 }

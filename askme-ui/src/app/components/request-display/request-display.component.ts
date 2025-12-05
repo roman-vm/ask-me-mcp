@@ -24,6 +24,20 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
     <article class="request-card" [class.active]="request.status === 'active'">
       <header class="request-header">
         <span class="request-id">{{ request.id }}</span>
+        <time class="request-time" [dateTime]="request.timestamp">
+          {{ formatTime(request.timestamp) }}
+        </time>
+      </header>
+      
+      <div class="request-body">
+        @if (isMarkdownQuestion()) {
+          <div class="request-question markdown-content">
+            <markdown [data]="request.question"></markdown>
+          </div>
+        } @else {
+          <h3 class="request-question">{{ request.question }}</h3>
+        }
+        
         @if (isMultipleChoice()) {
           <div class="multiple-choice-preview">
             <div class="question-count">{{ multipleChoiceQuestions().length }} question(s)</div>
@@ -284,6 +298,7 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
+      width: 100%;
     }
 
     .preview-option {

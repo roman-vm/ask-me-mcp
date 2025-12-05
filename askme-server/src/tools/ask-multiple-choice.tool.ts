@@ -117,11 +117,11 @@ export async function handleAskMultipleChoice(
       if (process.env.ASK_ME_MCP_DEBUG) {
         console.error(`[ask-multiple-choice] Request ${requestId} was cancelled by client`);
       }
-      
+
       // Clean up pending request
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Notify browser that request was cancelled
         notifyBrowser({
           type: 'request_cancelled',
@@ -130,7 +130,7 @@ export async function handleAskMultipleChoice(
             message: 'Request was cancelled by the client'
           }
         });
-        
+
         reject(new McpError(ErrorCode.InvalidRequest, 'Request was cancelled by client'));
       }
     };
@@ -232,24 +232,24 @@ export async function handleAskMultipleChoice(
     const timeoutId = setTimeout(() => {
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Clean up abort listener
         if (extra?.signal) {
           extra.signal.removeEventListener('abort', abortListener);
         }
-        
+
         // Notify browser that request timed out
         notifyBrowser({
           type: 'request_timeout',
           data: {
             requestId,
-            message: 'Request timed out after 5 minutes - no response received'
+            message: 'Request timed out after 24 hours - no response received'
           }
         });
-        
+
         reject(new Error('Request timeout'));
       }
-    }, 300000); // 5 minutes timeout
+    }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
     const originalStoredData = requestStorage.get(requestId);

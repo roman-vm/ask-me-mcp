@@ -111,7 +111,7 @@ export async function handleChallengeHypothesis(
   }
 
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  
+
   // Transform input format to internal format
   const hypothesisChallenge: HypothesisChallenge = {
     id: `challenge-${Date.now()}`,
@@ -146,11 +146,11 @@ export async function handleChallengeHypothesis(
       if (process.env.ASK_ME_MCP_DEBUG) {
         console.error(`[challenge-hypothesis] Request ${requestId} was cancelled by client`);
       }
-      
+
       // Clean up pending request
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Notify browser that request was cancelled
         notifyBrowser({
           type: 'request_cancelled',
@@ -159,7 +159,7 @@ export async function handleChallengeHypothesis(
             message: 'Request was cancelled by the client'
           }
         });
-        
+
         reject(new McpError(ErrorCode.InvalidRequest, 'Request was cancelled by client'));
       }
     };
@@ -169,15 +169,15 @@ export async function handleChallengeHypothesis(
       extra.signal.addEventListener('abort', abortListener);
     }
 
-    requestStorage.set(requestId, { 
-      requestId, 
+    requestStorage.set(requestId, {
+      requestId,
       resolve: (response) => {
         // Format the response for the MCP client
         let responseText = `Hypothesis Challenge Response: "${title}"\n\n`;
-        
+
         if (response.type === 'hypothesis-challenge' && response.challenge) {
           const challenge = response.challenge as HypothesisChallenge;
-          
+
           if (challenge.whyNotAnswering) {
             responseText += `Status: Challenge declined\n`;
             responseText += `Reason: ${challenge.whyNotAnswering}\n\n`;
@@ -185,19 +185,19 @@ export async function handleChallengeHypothesis(
             if (challenge.description) {
               responseText += `Description: ${challenge.description}\n\n`;
             }
-            
+
             responseText += 'Hypothesis Evaluations:\n\n';
-            
+
             challenge.hypotheses.forEach((hypothesis, index) => {
               responseText += `${index + 1}. "${hypothesis.text}"\n`;
-              
+
               if (hypothesis.wontAnswer) {
                 responseText += `   Response: Won't evaluate this hypothesis\n`;
               } else if (hypothesis.agreementLevel !== undefined) {
                 const emoji = getAgreementEmoji(hypothesis.agreementLevel);
                 const text = getAgreementText(hypothesis.agreementLevel);
                 responseText += `   Agreement: ${emoji} ${text} (${hypothesis.agreementLevel > 0 ? '+' : ''}${hypothesis.agreementLevel})\n`;
-                
+
                 if (hypothesis.comment) {
                   responseText += `   Comment: ${hypothesis.comment}\n`;
                 }
@@ -222,7 +222,7 @@ export async function handleChallengeHypothesis(
             responseText += 'INSTRUCTION: Ask more detailed follow-up questions using the challenge-hypothesis tool to get more specific hypothesis evaluations on this topic.\n\n';
           }
         }
-        
+
         resolve({
           content: [
             {
@@ -232,18 +232,18 @@ export async function handleChallengeHypothesis(
           ],
         });
       },
-      reject 
+      reject
     });
-    
+
     // Send the request to the browser via server-sent events
     notifyBrowser({
       type: 'new_request',
       data: {
         id: requestId,
         question: `Hypothesis Challenge: ${title}`,
-        context: { 
+        context: {
           type: 'hypothesis-challenge',
-          challenge: hypothesisChallenge 
+          challenge: hypothesisChallenge
         },
         timestamp: new Date(),
         type: 'hypothesis-challenge',
@@ -254,24 +254,24 @@ export async function handleChallengeHypothesis(
     const timeoutId = setTimeout(() => {
       if (requestStorage.has(requestId)) {
         requestStorage.delete(requestId);
-        
+
         // Clean up abort listener
         if (extra?.signal) {
           extra.signal.removeEventListener('abort', abortListener);
         }
-        
+
         // Notify browser that request timed out
         notifyBrowser({
           type: 'request_timeout',
           data: {
             requestId,
-            message: 'Request timed out after 5 minutes - no response received'
+            message: 'Request timed out after 24 hours - no response received'
           }
         });
-        
+
         reject(new Error('Request timeout'));
       }
-    }, 300000); // 5 minutes timeout
+    }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
     const originalStoredData = requestStorage.get(requestId);

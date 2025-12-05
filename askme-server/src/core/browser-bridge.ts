@@ -10,13 +10,17 @@ import { exec } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
 import { Logger } from './logger.js';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { RequestManager } from './request-manager.js';
+import { createMCPServer, ServerConfig } from './server.js';
+
 import * as fs from 'fs';
 import * as net from 'net';
 
 /**
- * Set of active Server-Sent Events connections
+ * Set of active Server-Sent Events connections for UI
  */
-const sseConnections = new Set<http.ServerResponse>();
+const uiSseConnections = new Set<http.ServerResponse>();
 
 /**
  * Store the actual port being used by the server
@@ -50,7 +54,7 @@ function findAvailablePort(startPort: number): Promise<number> {
  * Check if any UI connections are active
  */
 export function hasActiveUIConnections(): boolean {
-  return sseConnections.size > 0;
+  return uiSseConnections.size > 0;
 }
 
 /**
@@ -140,12 +144,12 @@ export async function ensureUIAvailable(): Promise<string | null> {
  */
 export function notifyBrowser(message: any): void {
   const data = `data: ${JSON.stringify(message)}\n\n`;
-  sseConnections.forEach(res => {
+  uiSseConnections.forEach(res => {
     try {
       res.write(data);
     } catch (error) {
       // Remove dead connections
-      sseConnections.delete(res);
+      uiSseConnections.delete(res);
     }
   });
 }
@@ -218,9 +222,11 @@ function serveStaticFile(filePath: string, res: http.ServerResponse): void {
  * Start the HTTP server that bridges communication with the browser
  */
 export async function startBrowserBridge(
-  requestStorage: Map<string, any>,
+  requestManager: RequestManager,
+  serverConfig: ServerConfig,
   port: number = 3000,
-  forceExactPort: boolean = false
+  forceExactPort: boolean = false,
+  enableSseTransport = false
 ): Promise<http.Server> {
   // Either use exact port or find available port
   if (forceExactPort) {
@@ -229,7 +235,10 @@ export async function startBrowserBridge(
     actualPort = await findAvailablePort(port);
   }
 
-  const server = http.createServer((req, res) => {
+  // Store active SSE transports for MCP clients
+  const mcpSseTransports = new Map<string, SSEServerTransport>();
+
+  const server = http.createServer(async (req, res) => {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -243,13 +252,51 @@ export async function startBrowserBridge(
 
     const url = new URL(req.url || '', `http://${req.headers.host}`);
 
-    // Browser SSE endpoint
+    // Browser SSE endpoint (for UI)
     if (url.pathname === '/mcp/browser-events' && req.method === 'GET') {
-      handleSSEConnection(req, res);
+      handleUISSEConnection(req, res);
     }
-    // Response endpoint
+    // Response endpoint (from UI)
     else if (url.pathname === '/mcp/response' && req.method === 'POST') {
-      handleResponseSubmission(req, res, requestStorage);
+      handleResponseSubmission(req, res, requestManager.getStorage());
+    }
+    // MCP SSE endpoint (for MCP clients)
+    else if (enableSseTransport && url.pathname === '/sse' && req.method === 'GET') {
+      Logger.info('[browser-bridge] New MCP SSE connection request');
+
+      const transport = new SSEServerTransport('/messages', res);
+      const mcpServer = createMCPServer(serverConfig, requestManager);
+
+      // Store transport by session ID
+      mcpSseTransports.set(transport.sessionId, transport);
+
+      Logger.info(`[browser-bridge] Created MCP SSE transport session: ${transport.sessionId}`);
+
+      // Clean up on close
+      transport.onclose = () => {
+        Logger.info(`[browser-bridge] MCP SSE transport closed: ${transport.sessionId}`);
+        mcpSseTransports.delete(transport.sessionId);
+      };
+
+      await mcpServer.connect(transport);
+    }
+    // MCP Messages endpoint (for MCP clients)
+    else if (enableSseTransport && url.pathname === '/messages' && req.method === 'POST') {
+      const sessionId = url.searchParams.get('sessionId');
+      if (!sessionId) {
+        res.writeHead(400);
+        res.end('Missing sessionId');
+        return;
+      }
+
+      const transport = mcpSseTransports.get(sessionId);
+      if (!transport) {
+        res.writeHead(404);
+        res.end('Session not found');
+        return;
+      }
+
+      await transport.handlePostMessage(req, res);
     }
     // Test endpoint for simulating MCP requests (E2E testing only)
     else if (url.pathname === '/mcp/simulate-request' && req.method === 'POST') {
@@ -312,7 +359,7 @@ export async function startBrowserBridge(
 /**
  * Handle Server-Sent Events connection for real-time browser communication
  */
-function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse): void {
+function handleUISSEConnection(req: http.IncomingMessage, res: http.ServerResponse): void {
   // Set SSE headers
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -324,11 +371,11 @@ function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse
   res.write('data: {"type":"connected"}\n\n');
 
   // Add to connections
-  sseConnections.add(res);
+  uiSseConnections.add(res);
 
   // Cleanup on disconnect
   req.on('close', () => {
-    sseConnections.delete(res);
+    uiSseConnections.delete(res);
   });
 
   // Heartbeat to keep connection alive
@@ -337,7 +384,7 @@ function handleSSEConnection(req: http.IncomingMessage, res: http.ServerResponse
       res.write(':heartbeat\n\n');
     } catch {
       clearInterval(heartbeat);
-      sseConnections.delete(res);
+      uiSseConnections.delete(res);
     }
   }, 30000);
 

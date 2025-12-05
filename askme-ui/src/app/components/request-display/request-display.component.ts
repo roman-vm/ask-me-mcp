@@ -1,4 +1,4 @@
-import { Component, Input, computed, signal } from '@angular/core';
+import { Component, Input, computed, signal, OnInit, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MarkdownModule } from 'ngx-markdown';
 import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared';
@@ -62,7 +62,7 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
         @if (request.context && hasContext && !isMultipleChoice()) {
           <details class="request-context">
             <summary>Context</summary>
-            <pre>{{ formatContext(request.context) }}</pre>
+            <pre>{{ formattedContext() }}</pre>
           </details>
         }
       </div>
@@ -309,7 +309,7 @@ import { QueuedRequest, MultipleChoiceQuestion } from '@ask-me-mcp/askme-shared'
     }
   `]
 })
-export class RequestDisplayComponent {
+export class RequestDisplayComponent implements OnInit, OnChanges {
   @Input({ required: true }) request!: QueuedRequest;
 
   requestSignal = signal<QueuedRequest | null>(null);
@@ -375,8 +375,8 @@ export class RequestDisplayComponent {
   /**
    * Detect if the question contains markdown syntax
    */
-  isMarkdownQuestion(): boolean {
-    const question = this.request.question;
+  isMarkdownQuestion = computed(() => {
+    const question = this.requestSignal()?.question;
     if (!question) return false;
 
     // Check for common markdown patterns
@@ -398,5 +398,13 @@ export class RequestDisplayComponent {
 
     // Return true if any pattern matches
     return markdownPatterns.some(pattern => pattern.test(question));
-  }
+  });
+
+  formattedContext = computed(() => {
+    const req = this.requestSignal();
+    if (req?.context && Object.keys(req.context).length > 0) {
+      return JSON.stringify(req.context, null, 2);
+    }
+    return '';
+  });
 }

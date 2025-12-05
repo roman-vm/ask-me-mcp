@@ -1,8 +1,8 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, throwError, BehaviorSubject } from 'rxjs';
-import { 
-  HumanRequest, 
+import {
+  HumanRequest,
   QueuedRequest,
   MultipleChoiceQuestion
 } from '@ask-me-mcp/askme-shared';
@@ -22,12 +22,12 @@ export class McpClientService {
   private http = inject(HttpClient);
   private baseUrl = this.getBaseUrl();
   private eventSource: EventSource | null = null;
-  
+
   // Simple reactive state
   connected = signal(false);
   private requestsSubject = new BehaviorSubject<QueuedRequest[]>([]);
   requests = this.requestsSubject.asObservable();
-  
+
   // Track last message type for request clearing context
   private _lastClearReason = signal<'timeout' | 'cancelled' | null>(null);
   lastClearReason = this._lastClearReason.asReadonly();
@@ -42,7 +42,7 @@ export class McpClientService {
     if (window.location.port && window.location.hostname === 'localhost') {
       return '';
     }
-    
+
     // For development mode, use query parameter or default
     const urlParams = new URLSearchParams(window.location.search);
     const port = urlParams.get('port') || '3000';
@@ -56,7 +56,7 @@ export class McpClientService {
     if (this.eventSource) {
       this.disconnect();
     }
-    
+
     // Add small delay to allow tests to observe initial disconnected state
     setTimeout(() => {
       this.setupEventSource();
@@ -169,6 +169,12 @@ export class McpClientService {
    */
   private setupEventSource(): void {
     const url = `${this.baseUrl}/mcp/browser-events`;
+
+    // Ensure any existing connection is closed
+    if (this.eventSource) {
+      this.eventSource.close();
+    }
+
     this.eventSource = new EventSource(url);
 
     this.eventSource.onopen = () => {
@@ -188,7 +194,13 @@ export class McpClientService {
     this.eventSource.onerror = (error) => {
       console.error('SSE connection error:', error);
       this.connected.set(false);
-      
+
+      // Close the current connection to prevent browser auto-retry
+      if (this.eventSource) {
+        this.eventSource.close();
+        this.eventSource = null;
+      }
+
       // Attempt reconnection after 5 seconds
       setTimeout(() => {
         console.log('Attempting to reconnect...');
@@ -202,22 +214,22 @@ export class McpClientService {
    */
   private handleMessage(message: any): void {
     console.log('Received message:', message);
-    
+
     switch (message.type) {
       case 'connected':
         console.log('Connected to server');
         break;
-        
+
       case 'new_request': {
         const request: QueuedRequest = {
           ...message.data,
           status: 'active'
         };
         console.log('New request received:', request);
-        
+
         // Clear any previous clear reason since we have a new request
         this._lastClearReason.set(null);
-        
+
         // Replace any existing requests (simple single-request model)
         this.requestsSubject.next([request]);
         break;
@@ -226,13 +238,13 @@ export class McpClientService {
       case 'request_timeout': {
         const { requestId } = message.data;
         console.log('Request timed out:', requestId);
-        
+
         // Set clear reason before clearing requests
         this._lastClearReason.set('timeout');
-        
+
         // Clear the request from UI
         this.requestsSubject.next([]);
-        
+
         // Show user notification about timeout
         if ('Notification' in window && Notification.permission === 'granted') {
           new Notification('Request Timeout', {
@@ -246,13 +258,13 @@ export class McpClientService {
       case 'request_cancelled': {
         const { requestId } = message.data;
         console.log('Request cancelled by client:', requestId);
-        
+
         // Set clear reason before clearing requests
         this._lastClearReason.set('cancelled');
-        
+
         // Clear the request from UI
         this.requestsSubject.next([]);
-        
+
         // Show user notification about cancellation
         if ('Notification' in window && Notification.permission === 'granted') {
           new Notification('Request Cancelled', {
@@ -262,7 +274,7 @@ export class McpClientService {
         }
         break;
       }
-        
+
       default:
         console.log('Unknown message type:', message.type);
     }

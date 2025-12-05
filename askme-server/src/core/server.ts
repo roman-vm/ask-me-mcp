@@ -52,7 +52,7 @@ export interface ServerConfig {
 /**
  * Create and configure the MCP server
  */
-export function createMCPServer(config: ServerConfig, requestManager: RequestManager, exitAfterCommand = false): Server {
+export function createMCPServer(config: ServerConfig, requestManager: RequestManager, exitAfterCommand: boolean = false): Server {
 
   // Helper function to handle exit after command
   const handleExitAfterCommand = () => {
@@ -136,7 +136,6 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
     const toolName = request.params.name;
     const args = request.params.arguments as Record<string, unknown>;
 
-    Logger.info(`[ask-me-mcp] Handling tool call: ${toolName}`, args);
 
     let result;
 
@@ -194,16 +193,22 @@ export function createMCPServer(config: ServerConfig, requestManager: RequestMan
  * Start the MCP server with stdio transport
  */
 export async function startMCPServer(server: Server): Promise<void> {
-  Logger.info('[ask-me-mcp] Starting stdio MCP server...');
-  Logger.info('[ask-me-mcp] Process ID:', process.pid);
-  Logger.info('[ask-me-mcp] Node version:', process.version);
-  Logger.info('[ask-me-mcp] Available capabilities: tools, prompts');
+  // Only log if debug mode is enabled
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('[ask-me-mcp] Starting stdio MCP server...');
+    console.error('[ask-me-mcp] Process ID:', process.pid);
+    console.error('[ask-me-mcp] Node version:', process.version);
+    console.error('[ask-me-mcp] Available capabilities: tools, prompts');
+  }
 
   const transport = new StdioServerTransport();
 
   // Add transport event handlers for debugging
   transport.onclose = () => {
-    Logger.info('[ask-me-mcp] Transport closed');
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('[ask-me-mcp] Transport closed');
+    }
+    process.exit(0);
   };
 
   transport.onerror = (error) => {
@@ -212,7 +217,9 @@ export async function startMCPServer(server: Server): Promise<void> {
 
   await server.connect(transport);
 
-  Logger.info('[ask-me-mcp] Server ready for connections');
+  if (process.env.ASK_ME_MCP_DEBUG) {
+    console.error('[ask-me-mcp] Server ready for connections');
+  }
 }
 
 /**
@@ -229,11 +236,6 @@ export function setupGracefulShutdown(server: Server, httpServer: any): void {
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-  // Handle stdin closing (parent process exit)
-  process.stdin.on('close', () => shutdown('stdin close'));
-  process.stdin.on('end', () => shutdown('stdin end'));
-
-  // Note: StdioServerTransport also emits 'close' when the connection is lost,
-  // which should trigger the server.onclose handler if we had one attached to the server instance directly,
-  // but listening to stdin is the most reliable way for stdio transport.
+  // Keep the process alive
+  process.stdin.resume();
 }

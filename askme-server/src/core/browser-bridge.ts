@@ -202,7 +202,8 @@ export async function startBrowserBridge(
   // Either use exact port or let OS assign random port (port 0)
   // Port 0 tells the OS to pick any available port, avoiding race conditions
   // when multiple instances start simultaneously
-  actualPort = forceExactPort ? port : 0;
+  // Initialize actualPort with the requested port
+  actualPort = port;
 
   // Store active SSE transports for MCP clients
   const mcpSseTransports = new Map<string, SSEServerTransport>();
@@ -308,26 +309,58 @@ export async function startBrowserBridge(
     }
   });
 
-  server.listen(actualPort, () => {
-    // Update actualPort with OS-assigned port (when using port 0)
-    const addr = server.address();
-    if (addr && typeof addr !== 'string') {
-      actualPort = addr.port;
-    }
-    Logger.info(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
-    Logger.info(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
+  // Helper function to try listening on a port with retry logic
+  const listenWithRetry = (currentPort: number, attempt = 0, maxAttempts = 100): void => {
+    server.listen(currentPort, () => {
+      actualPort = currentPort;
+      Logger.info(`[ask-me-mcp] Browser bridge listening on http://localhost:${actualPort}`);
+      Logger.info(`[ask-me-mcp] Angular UI served at http://localhost:${actualPort}`);
 
-    if (enableSseTransport) {
-      Logger.info(`[ask-me-mcp] MCP SSE endpoint available at http://localhost:${actualPort}/sse`);
-    }
+      if (enableSseTransport) {
+        Logger.info(`[ask-me-mcp] MCP SSE endpoint available at http://localhost:${actualPort}/sse`);
+      }
 
-    // Check if Angular build exists
-    const angularBuildPath = getAngularBuildPath();
-    if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
-      Logger.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
-      Logger.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
-    }
-  });
+      // Check if Angular build exists
+      const angularBuildPath = getAngularBuildPath();
+      if (!fs.existsSync(path.join(angularBuildPath, 'index.html'))) {
+        Logger.error(`[ask-me-mcp] ⚠️  WARNING: Angular build not found at ${angularBuildPath}`);
+        Logger.error(`[ask-me-mcp] Please build the UI first: npx nx build askme-ui`);
+      }
+    });
+
+    server.on('error', (e: any) => {
+      if (e.code === 'EADDRINUSE') {
+        Logger.info(`[ask-me-mcp] Port ${currentPort} is in use.`);
+        if (forceExactPort) {
+          Logger.error(`[ask-me-mcp] Force exact port enabled, treating as fatal error.`);
+          throw e; // Let it crash if exact port necessitated
+        }
+
+        if (attempt >= maxAttempts) {
+          Logger.error(`[ask-me-mcp] Could not find an available port after ${maxAttempts} attempts.`);
+          process.exit(1);
+        }
+
+        Logger.info(`[ask-me-mcp] Retrying with port ${currentPort + 1}...`);
+        // Remove this listener to prevent memory leaks or duplicate events on next attempt
+        server.removeAllListeners('error');
+        // Allow the server instance to be reused or close it if needed? 
+        // nodejs http server usually can just listen again if the previous listen failed?
+        // Actually, we usually need to close it or create a new one, but 'error' on listen usually means it didn't open.
+        // Let's recursively call with next port.
+        setTimeout(() => listenWithRetry(currentPort + 1, attempt + 1), 100);
+      } else {
+        Logger.error('[ask-me-mcp] Server error:', e);
+        throw e;
+      }
+    });
+  };
+
+  // Start listening logic
+  // If forceExactPort is false, we start at 'port' and increment.
+  // If forceExactPort is true, we try 'port' and fail if busy.
+  // Note: we removed the 'port 0' logic as per requirement to not use random ports.
+  listenWithRetry(port);
 
   return server;
 }

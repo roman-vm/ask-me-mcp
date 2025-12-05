@@ -16,7 +16,7 @@ import { Logger } from './core/logger.js';
  */
 function parseArgs(): { port: number; help: boolean; portSpecified: boolean; exitAfterCommand: boolean; transport: 'stdio' | 'sse' } {
   const args = process.argv.slice(2);
-  let port = 3000; // Default port
+  let port = 33333; // Default port
   let help = false;
   let portSpecified = false;
   let exitAfterCommand = false;

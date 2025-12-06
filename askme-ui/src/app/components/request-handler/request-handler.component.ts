@@ -413,8 +413,13 @@ export class RequestHandlerComponent implements OnInit, OnDestroy {
     this.mcpClient.disconnect();
   }
 
-  onResponseSubmitted(response: { requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' }) {
-    this.mcpClient.sendResponse(response.requestId, response.response, response.completionStatus)
+  onResponseSubmitted(response: {
+    requestId: string;
+    response: string;
+    completionStatus?: 'done' | 'drill-deeper';
+    image?: { data: string; mimeType: string };
+  }) {
+    this.mcpClient.sendResponse(response.requestId, response.response, response.completionStatus, response.image)
       .subscribe({
         next: () => {
           console.log('Response sent successfully');

@@ -2,8 +2,22 @@ import { Component, Input, Output, EventEmitter, ElementRef, ViewChild } from '@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
+/** Attached image data */
+export interface AttachedImage {
+  data: string;      // base64-encoded image data
+  mimeType: string;  // e.g., "image/png", "image/jpeg"
+}
+
+/** Response data emitted when submitting */
+export interface ResponseData {
+  requestId: string;
+  response: string;
+  completionStatus?: 'done' | 'drill-deeper';
+  image?: AttachedImage;
+}
+
 /**
- * Component for entering human responses
+ * Component for entering human responses with optional image attachment
  */
 @Component({
   selector: 'app-response-input',
@@ -32,7 +46,6 @@ import { FormsModule } from '@angular/forms';
           🔍 Use Hypothesis Challenge Instead
         </button>
       </div>
-      
 
       <div class="custom-response" role="group" aria-label="Custom Response Form">
         <form (ngSubmit)="submitCustomResponse()" role="form">
@@ -42,14 +55,32 @@ import { FormsModule } from '@angular/forms';
             id="response-textarea"
             [(ngModel)]="customResponse"
             name="response"
-            placeholder="Enter your response..."
+            placeholder="Enter your response... (Paste images with Ctrl+V)"
             rows="3"
             [disabled]="isSubmitting"
             (keydown)="onKeyDown($event)"
+            (paste)="onPaste($event)"
             aria-label="Enter your custom response"
             aria-describedby="char-count-text"
             [attr.aria-invalid]="customResponse.length > 1000000">
           </textarea>
+
+          <!-- Image preview -->
+          <div *ngIf="attachedImage" class="image-preview" role="group" aria-label="Attached Image">
+            <img [src]="'data:' + attachedImage.mimeType + ';base64,' + attachedImage.data" 
+                 alt="Attached image preview" />
+            <button 
+              type="button" 
+              class="remove-image-btn"
+              (click)="removeImage()"
+              [disabled]="isSubmitting"
+              aria-label="Remove attached image"
+              title="Remove image">
+              ✕
+            </button>
+            <span class="image-info">📎 Image attached ({{ getImageSizeKB() }} KB)</span>
+          </div>
+
           <div class="form-actions" role="group" aria-label="Form Actions">
             <div class="main-actions">
               <span 
@@ -64,7 +95,7 @@ import { FormsModule } from '@angular/forms';
                 type="button"
                 class="btn-secondary clear-btn"
                 (click)="clearForm()"
-                [disabled]="!customResponse.trim() || isSubmitting"
+                [disabled]="(!customResponse.trim() && !attachedImage) || isSubmitting"
                 aria-label="Clear the response field"
                 title="Clear the response field">
                 Clear
@@ -73,7 +104,7 @@ import { FormsModule } from '@angular/forms';
                 type="button"
                 class="btn-icon btn-done"
                 (click)="submitResponseWithStatus('done')"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
+                [disabled]="!hasContent() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit response and indicate completion"
                 title="Submit and I am done with Answering">
                 <span aria-hidden="true">✅</span>
@@ -83,7 +114,7 @@ import { FormsModule } from '@angular/forms';
                 type="button"
                 class="btn-icon btn-drill-deeper"
                 (click)="submitResponseWithStatus('drill-deeper')"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
+                [disabled]="!hasContent() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit response and request more questions"
                 title="Submit, drill deeper with more single questions">
                 <span aria-hidden="true">🔍</span>
@@ -92,7 +123,7 @@ import { FormsModule } from '@angular/forms';
               <button 
                 type="submit" 
                 class="submit-btn"
-                [disabled]="!customResponse.trim() || isSubmitting || customResponse.length > 1000000"
+                [disabled]="!hasContent() || isSubmitting || customResponse.length > 1000000"
                 aria-label="Submit custom response">
                 {{ isSubmitting ? 'Sending...' : 'Send Response' }}
               </button>
@@ -293,6 +324,55 @@ import { FormsModule } from '@angular/forms';
       cursor: not-allowed;
     }
 
+    /* Image preview styles */
+    .image-preview {
+      position: relative;
+      display: inline-block;
+      margin-top: 0.5rem;
+      padding: 0.5rem;
+      background: #f8f9fa;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+    }
+
+    .image-preview img {
+      max-width: 200px;
+      max-height: 150px;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .remove-image-btn {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: #dc3545;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .remove-image-btn:hover:not(:disabled) {
+      background: #c82333;
+      transform: scale(1.1);
+    }
+
+    .image-info {
+      display: block;
+      font-size: 0.75rem;
+      color: #666;
+      margin-top: 0.25rem;
+      text-align: center;
+    }
+
     @media (max-width: 480px) {
       .top-bail-out-buttons {
         flex-direction: column;
@@ -310,23 +390,67 @@ import { FormsModule } from '@angular/forms';
 export class ResponseInputComponent {
   @Input({ required: true }) requestId!: string;
   @Input() hasError = false;
-  @Output() responseSubmitted = new EventEmitter<{ requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' }>();
+  @Output() responseSubmitted = new EventEmitter<ResponseData>();
   @Output() toolRedirect = new EventEmitter<{ requestId: string; toolName: string; message: string }>();
 
   @ViewChild('responseTextarea') textareaRef!: ElementRef<HTMLTextAreaElement>;
 
   customResponse = '';
   isSubmitting = false;
+  attachedImage: AttachedImage | null = null;
 
+  /** Check if there's any content to submit (text or image) */
+  hasContent(): boolean {
+    return !!this.customResponse.trim() || !!this.attachedImage;
+  }
+
+  /** Get image size in KB for display */
+  getImageSizeKB(): number {
+    if (!this.attachedImage) return 0;
+    // Base64 is ~4/3 the size of the original binary
+    return Math.round((this.attachedImage.data.length * 3 / 4) / 1024);
+  }
+
+  /** Handle paste event to capture images from clipboard */
+  onPaste(event: ClipboardEvent): void {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        event.preventDefault();
+        const file = item.getAsFile();
+        if (file) {
+          this.readImageFile(file, item.type);
+        }
+        break;
+      }
+    }
+  }
+
+  /** Read image file and convert to base64 */
+  private readImageFile(file: File, mimeType: string): void {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = (reader.result as string).split(',')[1];
+      this.attachedImage = { data: base64, mimeType };
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /** Remove attached image */
+  removeImage(): void {
+    this.attachedImage = null;
+  }
 
   submitCustomResponse() {
-    if (this.customResponse.trim() && this.customResponse.length <= 1000000) {
+    if (this.hasContent() && this.customResponse.length <= 1000000) {
       this.submitResponse(this.customResponse.trim());
     }
   }
 
   submitResponseWithStatus(completionStatus: 'done' | 'drill-deeper') {
-    if (this.customResponse.trim() && this.customResponse.length <= 1000000) {
+    if (this.hasContent() && this.customResponse.length <= 1000000) {
       this.submitResponse(this.customResponse.trim(), completionStatus);
     }
   }
@@ -345,9 +469,7 @@ export class ResponseInputComponent {
     }
   }
 
-  /**
-   * Focus the textarea for accessibility
-   */
+  /** Focus the textarea for accessibility */
   focusTextarea(): void {
     if (this.textareaRef) {
       this.textareaRef.nativeElement.focus();
@@ -356,6 +478,7 @@ export class ResponseInputComponent {
 
   clearForm(): void {
     this.customResponse = '';
+    this.attachedImage = null;
   }
 
   bailOutToTool(toolName: 'ask-multiple-choice' | 'challenge-hypothesis') {
@@ -377,22 +500,26 @@ export class ResponseInputComponent {
     if (this.isSubmitting) return;
 
     this.isSubmitting = true;
-    const responseData: { requestId: string; response: string; completionStatus?: 'done' | 'drill-deeper' } = {
+    const responseData: ResponseData = {
       requestId: this.requestId,
-      response
+      response: response || '[Image only]'
     };
 
     if (completionStatus) {
       responseData.completionStatus = completionStatus;
     }
 
+    if (this.attachedImage) {
+      responseData.image = this.attachedImage;
+    }
+
     this.responseSubmitted.emit(responseData);
 
     // Reset form after a delay only if no error occurred
-    // Parent component should clear hasError on successful submission
     setTimeout(() => {
       if (!this.hasError) {
         this.customResponse = '';
+        this.attachedImage = null;
       }
       this.isSubmitting = false;
     }, 1000);

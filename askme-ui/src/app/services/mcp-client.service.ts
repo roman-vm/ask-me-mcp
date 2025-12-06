@@ -76,9 +76,14 @@ export class McpClientService {
   }
 
   /**
-   * Send a simple text response
+   * Send a simple text response with optional image attachment
    */
-  sendResponse(requestId: string, response: string, completionStatus?: 'done' | 'drill-deeper'): Observable<any> {
+  sendResponse(
+    requestId: string,
+    response: string,
+    completionStatus?: 'done' | 'drill-deeper',
+    image?: { data: string; mimeType: string }
+  ): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
     });
@@ -91,6 +96,10 @@ export class McpClientService {
 
     if (completionStatus) {
       payload.completionStatus = completionStatus;
+    }
+
+    if (image) {
+      payload.image = image;
     }
 
     return this.http.post(`${this.baseUrl}/mcp/response`, payload, { headers });

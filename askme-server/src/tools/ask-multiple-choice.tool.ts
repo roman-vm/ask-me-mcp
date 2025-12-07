@@ -110,6 +110,18 @@ export async function handleAskMultipleChoice(
     console.error(`[ask-multiple-choice] Please respond at http://localhost:4200`);
   }
 
+  // Create request data for browser and reconnection support
+  const requestData = {
+    id: requestId,
+    question: `Multiple Choice: ${questions.length} question(s)`,
+    context: {
+      type: 'multiple-choice',
+      questions: multipleChoiceQuestions
+    },
+    timestamp: new Date(),
+    type: 'multiple-choice' as const,
+  };
+
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
     // Set up abort listener for client-side cancellation
@@ -142,6 +154,7 @@ export async function handleAskMultipleChoice(
 
     requestStorage.set(requestId, {
       requestId,
+      requestData, // Store for UI reconnection support
       resolve: (response) => {
         // Format the response for the MCP client
         let responseText = 'Multiple Choice Response:\n\n';
@@ -216,16 +229,7 @@ export async function handleAskMultipleChoice(
     // Send the request to the browser via server-sent events
     notifyBrowser({
       type: 'new_request',
-      data: {
-        id: requestId,
-        question: `Multiple Choice: ${questions.length} question(s)`,
-        context: {
-          type: 'multiple-choice',
-          questions: multipleChoiceQuestions
-        },
-        timestamp: new Date(),
-        type: 'multiple-choice',
-      },
+      data: requestData,
     });
 
     // Set a timeout to prevent indefinite waiting
@@ -252,10 +256,12 @@ export async function handleAskMultipleChoice(
     }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
+    // Keep requestData for reconnection support
     const originalStoredData = requestStorage.get(requestId);
     if (originalStoredData) {
       requestStorage.set(requestId, {
         ...originalStoredData,
+        requestData, // Preserve for UI reconnection
         resolve: (response: any) => {
           clearTimeout(timeoutId);
           if (extra?.signal) {

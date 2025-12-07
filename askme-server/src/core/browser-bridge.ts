@@ -224,7 +224,7 @@ export async function startBrowserBridge(
 
     // Browser SSE endpoint (for UI)
     if (url.pathname === '/mcp/browser-events' && req.method === 'GET') {
-      handleUISSEConnection(req, res);
+      handleUISSEConnection(req, res, requestManager);
     }
     // Response endpoint (from UI)
     else if (url.pathname === '/mcp/response' && req.method === 'POST') {
@@ -367,8 +367,13 @@ export async function startBrowserBridge(
 
 /**
  * Handle Server-Sent Events connection for real-time browser communication
+ * When a new UI connection is established, sends any pending requests
  */
-function handleUISSEConnection(req: http.IncomingMessage, res: http.ServerResponse): void {
+function handleUISSEConnection(
+  req: http.IncomingMessage, 
+  res: http.ServerResponse,
+  requestManager: RequestManager
+): void {
   // Set SSE headers
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -381,6 +386,23 @@ function handleUISSEConnection(req: http.IncomingMessage, res: http.ServerRespon
 
   // Add to connections
   uiSseConnections.add(res);
+
+  // Send any pending requests to the newly connected UI
+  // This handles the case where UI was closed and reopened while a request was pending
+  const pendingRequests = requestManager.getPendingRequestsWithData();
+  for (const pending of pendingRequests) {
+    if (pending.requestData) {
+      Logger.info(`[browser-bridge] Re-sending pending request to reconnected UI: ${pending.requestId}`);
+      try {
+        res.write(`data: ${JSON.stringify({
+          type: 'new_request',
+          data: pending.requestData
+        })}\n\n`);
+      } catch (error) {
+        Logger.error(`[browser-bridge] Failed to send pending request: ${error}`);
+      }
+    }
+  }
 
   // Cleanup on disconnect
   req.on('close', () => {

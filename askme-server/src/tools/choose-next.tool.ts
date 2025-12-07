@@ -175,6 +175,19 @@ export async function handleChooseNext(
     console.error('ChooseNext: Created challenge:', challenge);
   }
 
+  // Create request data for browser and reconnection support
+  const requestData = {
+    id: requestId,
+    sessionId: 'demo',
+    question: args.title,  // Use the challenge title as the question field
+    type: 'choose-next' as const,
+    timestamp: new Date().toISOString(),
+    context: {
+      type: 'choose-next',
+      challenge
+    }
+  };
+
   return new Promise((resolve, reject) => {
     // Set up abort detection
     const abortListener = () => {
@@ -220,10 +233,12 @@ export async function handleChooseNext(
       reject(new McpError(ErrorCode.InvalidRequest, 'Request timed out after 24 hours'));
     }, timeoutMs);
 
-    // Store request with resolver
+    // Store request with resolver and data for UI reconnection support
     requestStorage.set(requestId, {
+      requestId,
       type: 'choose-next',
       challenge,
+      requestData, // Store for UI reconnection support
       resolve: (response: any) => {
         if (process.env.ASK_ME_MCP_DEBUG) {
           console.error('ChooseNext: Received response:', response);
@@ -309,17 +324,7 @@ export async function handleChooseNext(
     }
     notifyBrowser({
       type: 'new_request',
-      data: {
-        id: requestId,
-        sessionId: 'demo',
-        question: args.title,  // Use the challenge title as the question field
-        type: 'choose-next',
-        timestamp: new Date().toISOString(),
-        context: {
-          type: 'choose-next',
-          challenge
-        }
-      }
+      data: requestData
     });
   });
 }

@@ -6,12 +6,24 @@
  */
 
 /**
+ * Interface for request data sent to browser
+ */
+export interface RequestData {
+  id: string;
+  question: string;
+  type: 'single-question' | 'multiple-choice' | 'hypothesis-challenge' | 'choose-next';
+  timestamp: Date;
+  context?: Record<string, unknown>;
+}
+
+/**
  * Interface for pending request storage
  */
 export interface PendingRequest {
   requestId: string;
   resolve: (response: any) => void;
   reject: (error: any) => void;
+  requestData?: RequestData;
 }
 
 /**
@@ -22,9 +34,18 @@ export class RequestManager {
 
   /**
    * Store a new pending request
+   * @param requestId - Unique request identifier
+   * @param resolve - Promise resolve function
+   * @param reject - Promise reject function  
+   * @param requestData - Optional request data for reconnection support
    */
-  public addPendingRequest(requestId: string, resolve: (response: any) => void, reject: (error: any) => void): void {
-    this.pendingRequests.set(requestId, { requestId, resolve, reject });
+  public addPendingRequest(
+    requestId: string, 
+    resolve: (response: any) => void, 
+    reject: (error: any) => void,
+    requestData?: RequestData
+  ): void {
+    this.pendingRequests.set(requestId, { requestId, resolve, reject, requestData });
   }
 
   /**
@@ -74,5 +95,13 @@ export class RequestManager {
    */
   public getStorage(): Map<string, PendingRequest> {
     return this.pendingRequests;
+  }
+
+  /**
+   * Get all pending requests with their data (for reconnection support)
+   * Returns requests that have requestData attached
+   */
+  public getPendingRequestsWithData(): PendingRequest[] {
+    return Array.from(this.pendingRequests.values());
   }
 }

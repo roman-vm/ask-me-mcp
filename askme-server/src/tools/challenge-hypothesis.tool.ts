@@ -139,6 +139,18 @@ export async function handleChallengeHypothesis(
     console.error(`[challenge-hypothesis] Please respond at http://localhost:4200`);
   }
 
+  // Create request data for browser and reconnection support
+  const requestData = {
+    id: requestId,
+    question: `Hypothesis Challenge: ${title}`,
+    context: {
+      type: 'hypothesis-challenge',
+      challenge: hypothesisChallenge
+    },
+    timestamp: new Date(),
+    type: 'hypothesis-challenge' as const,
+  };
+
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
     // Set up abort listener for client-side cancellation
@@ -171,6 +183,7 @@ export async function handleChallengeHypothesis(
 
     requestStorage.set(requestId, {
       requestId,
+      requestData, // Store for UI reconnection support
       resolve: (response) => {
         // Format the response for the MCP client
         let responseText = `Hypothesis Challenge Response: "${title}"\n\n`;
@@ -238,16 +251,7 @@ export async function handleChallengeHypothesis(
     // Send the request to the browser via server-sent events
     notifyBrowser({
       type: 'new_request',
-      data: {
-        id: requestId,
-        question: `Hypothesis Challenge: ${title}`,
-        context: {
-          type: 'hypothesis-challenge',
-          challenge: hypothesisChallenge
-        },
-        timestamp: new Date(),
-        type: 'hypothesis-challenge',
-      },
+      data: requestData,
     });
 
     // Set a timeout to prevent indefinite waiting
@@ -274,10 +278,12 @@ export async function handleChallengeHypothesis(
     }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
+    // Keep requestData for reconnection support
     const originalStoredData = requestStorage.get(requestId);
     if (originalStoredData) {
       requestStorage.set(requestId, {
         ...originalStoredData,
+        requestData, // Preserve for UI reconnection
         resolve: (response: any) => {
           clearTimeout(timeoutId);
           if (extra?.signal) {

@@ -88,9 +88,19 @@ export async function handleAskOneQuestion(
     console.error(`[ask-one-question] Please respond at http://localhost:4200`);
   }
 
+  // Create request data for browser and reconnection support
+  const requestData = {
+    id: requestId,
+    question,
+    context: context || (options ? { options } : undefined),
+    timestamp: new Date(),
+    type: 'single-question' as const,
+  };
+
   // Create a promise that will be resolved when the human responds
   return new Promise((resolve, reject) => {
-    requestStorage.set(requestId, { requestId, resolve, reject });
+    // Store request with data for UI reconnection support
+    requestStorage.set(requestId, { requestId, resolve, reject, requestData });
 
     // Set up abort listener for client-side cancellation
     const abortListener = () => {
@@ -123,13 +133,7 @@ export async function handleAskOneQuestion(
     // Send the request to the browser via server-sent events
     notifyBrowser({
       type: 'new_request',
-      data: {
-        id: requestId,
-        question,
-        context: context || (options ? { options } : undefined),
-        timestamp: new Date(),
-        type: 'single-question',
-      },
+      data: requestData,
     });
 
     // Set a timeout to prevent indefinite waiting
@@ -156,10 +160,12 @@ export async function handleAskOneQuestion(
     }, 86400000); // 24 hours timeout
 
     // Override the resolve/reject in storage to clean up listeners
+    // Keep requestData for reconnection support
     const originalStoredData = requestStorage.get(requestId);
     if (originalStoredData) {
       requestStorage.set(requestId, {
         ...originalStoredData,
+        requestData, // Preserve for UI reconnection
         resolve: (response: any) => {
           clearTimeout(timeoutId);
           if (extra?.signal) {

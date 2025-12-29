@@ -215,6 +215,22 @@ export async function startMCPServer(server: Server): Promise<void> {
     Logger.error('[ask-me-mcp] Transport error:', error);
   };
 
+  // Listen for stdin close - this fires when the parent process (IDE) closes
+  // The HTTP server keeps the event loop alive, so we need explicit detection
+  process.stdin.on('end', () => {
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('[ask-me-mcp] stdin ended - parent process closed');
+    }
+    process.exit(0);
+  });
+
+  process.stdin.on('close', () => {
+    if (process.env.ASK_ME_MCP_DEBUG) {
+      console.error('[ask-me-mcp] stdin closed - parent process closed');
+    }
+    process.exit(0);
+  });
+
   await server.connect(transport);
 
   if (process.env.ASK_ME_MCP_DEBUG) {
